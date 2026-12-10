@@ -15,7 +15,7 @@ dev/  เซิร์ฟเวอร์จำลองสำหรับทด�
 4. ถ้า URL ของ Web app เปลี่ยน ให้แก้ `web/src/config.js`
 
 ## แก้ไขโค้ด
-- **หน้าเว็บ**: แก้ใน `web/` แล้ว push ขึ้น `main` — GitHub Actions จะ build และ deploy ให้เอง
+- **หน้าเว็บ**: แก้ใน `web/` แล้วรัน `cd web && npm run deploy` (build แล้วอัปขึ้น branch gh-pages)
 - **API**: แก้ใน `gas/` แล้ว `clasp push` จากนั้น Deploy → Manage deployments → แก้ไข (✏️) → New version
   (อย่าสร้าง deployment ใหม่ เพราะ URL จะเปลี่ยน)
 
