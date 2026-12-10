@@ -78,6 +78,74 @@ export function busy(btn, on, label) {
 
 export function medalHtml(m) {
   const map = { 'ทอง': 'gold', 'เงิน': 'silver', 'ทองแดง': 'bronze' };
+  if (m === 'เข้าร่วม') return '<span class="medal join">เกียรติบัตรเข้าร่วม</span>';
+  if (m === 'ไม่มาแข่ง') return '<span class="medal absent">ไม่มาแข่ง</span>';
   if (!m) return '';
   return `<span class="medal ${map[m] || 'join'}">${map[m] ? 'เหรียญ' + esc(m) : esc(m)}</span>`;
+}
+
+// ---------- ผลการแข่งขัน ----------
+export const MEDALS = ['ทอง', 'เงิน', 'ทองแดง', 'เข้าร่วม'];
+export const ABSENT = 'ไม่มาแข่ง';
+
+export function rankLabel(r) {
+  if (!r) return '-';
+  return r === 1 ? 'ชนะเลิศ' : r === 2 ? 'รองชนะเลิศอันดับ 1' : r === 3 ? 'รองชนะเลิศอันดับ 2' : `อันดับ ${r}`;
+}
+
+/**
+ * คำนวณผลแบบเดียวกับเซิร์ฟเวอร์ (gas/Scores.js recompute_) เพื่อแสดงตัวอย่างก่อนบันทึก
+ * rows: [{ id, scores: [n|null], rank_manual, medal_manual }] → { [id]: { total, pct, rank, finalRank, medal } }
+ */
+export function computeResults(comp, rows, cfg) {
+  const full = (comp.criteria || []).reduce((s, c) => s + Number(c.max || 0), 0);
+  const out = {};
+  const list = rows.map(r => {
+    const absent = r.medal_manual === ABSENT;
+    const vals = (r.scores || []).filter(v => v !== null && v !== '' && v !== undefined).map(Number);
+    const complete = vals.length && vals.length === (comp.criteria || []).length;
+    const total = !absent && complete ? Math.round(vals.reduce((a, b) => a + b, 0) * 100) / 100 : null;
+    return { r, absent, total, pct: total !== null && full > 0 ? Math.round(total / full * 10000) / 100 : null };
+  });
+  const ranked = list.filter(x => x.total !== null).sort((a, b) => b.total - a.total);
+  ranked.forEach((x, i) => { x.rank = i > 0 && x.total === ranked[i - 1].total ? ranked[i - 1].rank : i + 1; });
+  list.forEach(x => {
+    const manual = x.absent ? 0 : Number(x.r.rank_manual) || 0;
+    const finalRank = manual || x.rank || 0;
+    let medal = '';
+    if (x.absent) medal = ABSENT;
+    else if (MEDALS.includes(x.r.medal_manual)) medal = x.r.medal_manual;
+    else if (comp.medal_by === 'rank') medal = finalRank ? (['ทอง', 'เงิน', 'ทองแดง'][finalRank - 1] || 'เข้าร่วม') : '';
+    else if (x.pct !== null) medal = x.pct >= cfg.gold ? 'ทอง' : x.pct >= cfg.silver ? 'เงิน' : x.pct >= cfg.bronze ? 'ทองแดง' : 'เข้าร่วม';
+    out[x.r.id] = { total: x.total, pct: x.pct, rank: x.rank || null, finalRank: finalRank || null, medal };
+  });
+  return out;
+}
+
+/** สรุปเหรียญรายโรงเรียน จาก results ของหน้าประกาศผล { compId: [{school, medal}] } */
+export function medalTally(results) {
+  const t = {};
+  Object.values(results).flat().forEach(x => {
+    const s = t[x.school] = t[x.school] || { school: x.school, gold: 0, silver: 0, bronze: 0, join: 0 };
+    if (x.medal === 'ทอง') s.gold++; else if (x.medal === 'เงิน') s.silver++; else if (x.medal === 'ทองแดง') s.bronze++; else if (x.medal === 'เข้าร่วม') s.join++;
+  });
+  return Object.values(t).sort((a, b) => b.gold - a.gold || b.silver - a.silver || b.bronze - a.bronze || b.join - a.join || a.school.localeCompare(b.school, 'th'));
+}
+
+/** เปิดหน้าต่างใหม่สำหรับพิมพ์ (ใบให้คะแนน/สรุปผล) */
+export function printDoc(title, bodyHtml) {
+  const w = window.open('', '_blank');
+  if (!w) { toast('เบราว์เซอร์บล็อกหน้าต่างใหม่ กรุณาอนุญาตป๊อปอัป', 'err'); return; }
+  w.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>${esc(title)}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    @page { size: A4 landscape; margin: 12mm; }
+    body { font-family: 'Noto Sans Thai', Tahoma, sans-serif; font-size: 13px; color: #000; margin: 0; }
+    h1 { font-size: 18px; margin: 0 0 2px; text-align: center; } h2 { font-size: 15px; margin: 0 0 10px; text-align: center; font-weight: 400; }
+    table { width: 100%; border-collapse: collapse; } th, td { border: 1px solid #444; padding: 5px 6px; vertical-align: top; }
+    th { background: #eee; } td.n { text-align: center; } .sm { font-size: 11px; color: #333; }
+    .sign { display: flex; justify-content: space-around; margin-top: 36px; text-align: center; }
+    .sign div { width: 30%; } .page { page-break-after: always; } .page:last-child { page-break-after: auto; }
+  </style></head><body>${bodyHtml}<script>document.fonts.ready.then(() => setTimeout(() => print(), 300));<\/script></body></html>`);
+  w.document.close();
 }

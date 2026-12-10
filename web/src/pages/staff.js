@@ -1,5 +1,5 @@
 import { api, session } from '../api.js';
-import { esc, toast, busy, fullName, downloadCsv, thDate, modal } from '../util.js';
+import { esc, toast, busy, fullName, downloadCsv, thDate, modal, confirmBox, MEDALS, ABSENT, rankLabel, computeResults, medalHtml, medalTally, printDoc } from '../util.js';
 
 export async function pageLogin(app) {
   const s = session.get();
@@ -82,38 +82,218 @@ export function teamsCsvRows(teams, comps) {
   return rows;
 }
 
+const teamLabel = t => t.school + (t.team_no > 1 ? ` (ทีม ${t.team_no})` : '');
+const byResult = (a, b) => (a.medal === ABSENT) - (b.medal === ABSENT) || (a.rank_final || 999) - (b.rank_final || 999)
+  || (b.total ?? -1) - (a.total ?? -1) || a.school.localeCompare(b.school, 'th');
+
+/** ชีต Excel ผลการแข่งขัน: หนึ่งชีตต่อรายการ + สรุปเหรียญรายโรงเรียน */
+export function resultSheets(comps, teams) {
+  const sheets = [];
+  const tallyInput = {};
+  comps.forEach(c => {
+    const crit = c.criteria || [];
+    const full = crit.reduce((s, x) => s + Number(x.max || 0), 0);
+    const ts = teams.filter(t => t.comp_id === c.id && t.status !== 'cancelled')
+      .map(t => ({ ...t, rank_final: t.rank_manual || t.rank })).sort(byResult);
+    tallyInput[c.id] = ts.filter(t => t.medal && t.medal !== ABSENT).map(t => ({ school: t.school, medal: t.medal }));
+    sheets.push({
+      name: c.name,
+      widths: [8, 20, 14, 10, 26, 7, 40, 34, ...crit.map(() => 12), 12, 9],
+      rows: [
+        ['อันดับ', 'ผลการแข่งขัน', 'เหรียญ', 'รหัสทีม', 'โรงเรียน', 'ทีมที่', 'นักเรียน', 'ครูผู้ฝึกสอน', ...crit.map(x => `${x.name} (${x.max})`), `รวม (${full})`, 'ร้อยละ'],
+        ...ts.map(t => [t.rank_final || '', t.medal === ABSENT ? ABSENT : rankLabel(t.rank_final), t.medal && t.medal !== ABSENT ? t.medal : '',
+          t.id, t.school, t.team_no, t.students.map(p => `${fullName(p)} (${p.grade})`).join(', '), t.teachers.map(fullName).join(', '),
+          ...crit.map((_, i) => t.scores?.[i] ?? ''), t.total ?? '', t.percent ?? '']),
+      ],
+    });
+  });
+  sheets.unshift({
+    name: 'สรุปเหรียญรายโรงเรียน', widths: [8, 30, 10, 10, 12, 12, 10],
+    rows: [['ลำดับ', 'โรงเรียน', 'ทอง', 'เงิน', 'ทองแดง', 'เข้าร่วม', 'รวม'],
+      ...medalTally(tallyInput).map((x, i) => [i + 1, x.school, x.gold, x.silver, x.bronze, x.join, x.gold + x.silver + x.bronze + x.join])],
+  });
+  return sheets;
+}
+
+function printScoreSheet(ev, comp, teams) {
+  const crit = comp.criteria || [];
+  const full = crit.reduce((s, x) => s + Number(x.max || 0), 0);
+  printDoc('ใบให้คะแนน ' + comp.name, `<div class="page"><h1>แบบบันทึกคะแนน ${esc(comp.name)}</h1>
+    <h2>${esc(ev.name)} · ${esc(ev.host)} · ${esc(thDate(ev.date))}</h2>
+    <table><thead><tr><th style="width:34px">ที่</th><th>ทีม / ผู้เข้าแข่งขัน</th>${crit.map(x => `<th style="width:70px">${esc(x.name)}<br><span class="sm">(${x.max})</span></th>`).join('')}<th style="width:60px">รวม<br><span class="sm">(${full})</span></th><th style="width:70px">หมายเหตุ</th></tr></thead>
+    <tbody>${teams.map((t, i) => `<tr style="height:44px"><td class="n">${i + 1}</td><td><b>${esc(teamLabel(t))}</b> <span class="sm">${esc(t.id)}</span><br><span class="sm">${t.students.map(p => esc(fullName(p))).join(', ')}</span></td>${crit.map(() => '<td></td>').join('')}<td></td><td></td></tr>`).join('')}</tbody></table>
+    <div class="sign">${['กรรมการ', 'กรรมการ', 'ประธานกรรมการ'].map(r => `<div>ลงชื่อ ......................................................<br>(......................................................)<br>${r}</div>`).join('')}</div></div>`);
+}
+
 export async function pageStaff(app) {
   const s = requireLogin(app, ['admin', 'staff']);
   if (!s) return;
   const d = await api('staffData');
-  let cur = d.competitions[0]?.id || '';
+  let cur = sessionStorage.getItem('jf_staff_comp') || d.competitions[0]?.id || '';
+  if (!d.competitions.some(c => c.id === cur)) cur = d.competitions[0]?.id || '';
+  let view = sessionStorage.getItem('jf_staff_view') || 'list';
+  let dirty = false;
+  const isAdmin = s.user.role === 'admin';
+
+  const leaveOk = async () => !dirty || await confirmBox('ยังไม่ได้บันทึก', 'มีคะแนนที่ยังไม่ได้บันทึก ต้องการออกโดยไม่บันทึกหรือไม่?', 'ออกโดยไม่บันทึก', true);
+  const onUnload = e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } };
+  addEventListener('beforeunload', onUnload);
+
   const draw = () => {
+    dirty = false;
     const comp = d.competitions.find(c => c.id === cur);
     const teams = d.teams.filter(t => t.comp_id === cur).sort((a, b) => a.school.localeCompare(b.school, 'th') || a.team_no - b.team_no);
+    const verified = teams.length > 0 && teams.every(t => t.verified);
+    const status = !comp ? '' : comp.results_published ? '<span class="chip ok">📣 ประกาศผลแล้ว</span>'
+      : verified ? '<span class="chip gold">🔒 ยืนยันผลแล้ว · รอประกาศ</span>' : '<span class="chip">✏️ กำลังกรอกคะแนน</span>';
     app.innerHTML = `<section class="wrap section">
-      ${staffBar(s, 'รายชื่อผู้สมัคร')}
+      ${staffBar(s, view === 'score' ? 'บันทึกคะแนน' : 'รายชื่อผู้สมัคร')}
       ${!d.competitions.length ? '<div class="card">ยังไม่ได้รับมอบหมายรายการ กรุณาติดต่อผู้ดูแลระบบ</div>' : `
       <div class="toolbar no-print">
         <select id="comp" aria-label="รายการ">${d.competitions.map(c => `<option value="${esc(c.id)}" ${c.id === cur ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
-        <button class="btn subtle sm" id="csv">ดาวน์โหลด CSV</button>
-        <button class="btn subtle sm" onclick="print()">พิมพ์รายชื่อ</button>
+        <div class="seg" role="tablist"><button data-view="list" class="${view === 'list' ? 'on' : ''}">รายชื่อ</button><button data-view="score" class="${view === 'score' ? 'on' : ''}">กรอกคะแนน</button></div>
+        ${status}
       </div>
-      <div class="card">
-        <h3 class="gold">${esc(comp?.name || '')} <span class="small muted">· ${teams.length} ${comp?.max_members > 1 ? 'ทีม' : 'คน'} · ${teams.reduce((n, t) => n + t.students.length, 0)} นักเรียน</span></h3>
-        <div class="table-wrap"><table><thead><tr><th>#</th><th>รหัส</th><th>โรงเรียน</th><th>นักเรียน</th><th>ครูผู้ฝึกสอน</th><th>ผู้ประสานงาน</th></tr></thead><tbody>
-        ${teams.map((t, i) => `<tr><td>${i + 1}</td><td>${esc(t.id)}</td><td>${esc(t.school)}${t.team_no > 1 ? ` (ทีม ${t.team_no})` : ''}</td>
-          <td>${t.students.map(p => `${esc(fullName(p))} <span class="muted small">${esc(p.grade)}</span>`).join('<br>')}</td>
-          <td>${t.teachers.map(p => esc(fullName(p))).join('<br>')}</td>
-          <td>${esc(t.coord_name)}<br><a href="tel:${esc(t.coord_phone)}">${esc(t.coord_phone)}</a></td></tr>`).join('') || '<tr><td colspan="6" class="muted center">ยังไม่มีผู้สมัคร</td></tr>'}
-        </tbody></table></div>
-        <p class="small muted" style="margin-top:12px">การบันทึกคะแนนตามเกณฑ์จะเปิดใช้ก่อนวันแข่งขัน</p>
-      </div>`}
+      <div id="body"></div>`}
     </section>`;
     bindStaffBar(app);
-    const sel = app.querySelector('#comp');
-    if (sel) sel.onchange = () => { cur = sel.value; draw(); };
-    const csv = app.querySelector('#csv');
-    if (csv) csv.onclick = () => downloadCsv(`รายชื่อ_${comp.name}.csv`, teamsCsvRows(teams, d.competitions));
+    if (!comp) return;
+    app.querySelector('#comp').onchange = async e => {
+      if (!await leaveOk()) { e.target.value = cur; return; }
+      cur = e.target.value; sessionStorage.setItem('jf_staff_comp', cur); draw();
+    };
+    app.querySelectorAll('[data-view]').forEach(b => b.onclick = async () => {
+      if (b.dataset.view === view || !await leaveOk()) return;
+      view = b.dataset.view; sessionStorage.setItem('jf_staff_view', view); draw();
+    });
+    const body = app.querySelector('#body');
+    if (view === 'score') drawScore(body, comp, teams, verified); else drawList(body, comp, teams);
   };
+
+  function drawList(body, comp, teams) {
+    body.innerHTML = `<div class="card">
+      <div class="toolbar" style="justify-content:space-between"><h3 class="gold" style="margin:0">${esc(comp.name)} <span class="small muted">· ${teams.length} ${comp.max_members > 1 ? 'ทีม' : 'คน'} · ${teams.reduce((n, t) => n + t.students.length, 0)} นักเรียน</span></h3>
+        <div class="btn-row no-print"><button class="btn subtle sm" id="csv">ดาวน์โหลด CSV</button><button class="btn subtle sm" onclick="print()">พิมพ์รายชื่อ</button></div></div>
+      <div class="table-wrap"><table><thead><tr><th>#</th><th>รหัส</th><th>โรงเรียน</th><th>นักเรียน</th><th>ครูผู้ฝึกสอน</th><th>ผู้ประสานงาน</th></tr></thead><tbody>
+      ${teams.map((t, i) => `<tr><td>${i + 1}</td><td>${esc(t.id)}</td><td>${esc(teamLabel(t))}</td>
+        <td>${t.students.map(p => `${esc(fullName(p))} <span class="muted small">${esc(p.grade)}</span>`).join('<br>')}</td>
+        <td>${t.teachers.map(p => esc(fullName(p))).join('<br>')}</td>
+        <td>${esc(t.coord_name)}<br><a href="tel:${esc(t.coord_phone)}">${esc(t.coord_phone)}</a></td></tr>`).join('') || '<tr><td colspan="6" class="muted center">ยังไม่มีผู้สมัคร</td></tr>'}
+      </tbody></table></div></div>`;
+    body.querySelector('#csv').onclick = () => downloadCsv(`รายชื่อ_${comp.name}.csv`, teamsCsvRows(teams, d.competitions));
+  }
+
+  function drawScore(body, comp, teams, verified) {
+    const crit = comp.criteria || [];
+    const full = crit.reduce((a, x) => a + Number(x.max || 0), 0);
+    const locked = verified && !isAdmin;
+    const dis = locked ? 'disabled' : '';
+    const medalOpts = v => `<option value="">อัตโนมัติ</option>${[...MEDALS, ABSENT].map(m => `<option ${v === m ? 'selected' : ''}>${m}</option>`).join('')}`;
+    const how = comp.medal_by === 'rank' ? 'เหรียญตามอันดับ: ที่ 1 ทอง · ที่ 2 เงิน · ที่ 3 ทองแดง · ที่เหลือเข้าร่วม'
+      : full ? `เหรียญตามร้อยละของคะแนนเต็ม ${full}: ทอง ≥${d.medal.gold}% · เงิน ≥${d.medal.silver}% · ทองแดง ≥${d.medal.bronze}% · ต่ำกว่านั้นเข้าร่วม`
+        : 'รายการนี้ไม่มีเกณฑ์คะแนน — กรอกอันดับและเลือกเหรียญเอง (หรือให้ admin ตั้ง "ให้เหรียญตามอันดับ")';
+    body.innerHTML = `<div class="card">
+      <div class="toolbar" style="justify-content:space-between"><div><h3 class="gold" style="margin:0">${esc(comp.name)}</h3><p class="small muted" style="margin:2px 0 0">${esc(how)}</p></div>
+        <div class="btn-row"><button class="btn subtle sm" id="sheet">🖨 พิมพ์ใบให้คะแนน</button><button class="btn subtle sm" id="xlsx">⬇ Excel</button></div></div>
+      ${locked ? '<div class="form-msg ok">🔒 ยืนยันผลแล้ว คะแนนถูกล็อก หากต้องแก้ไขกรุณาติดต่อผู้ดูแลระบบ</div>' : ''}
+      ${verified && isAdmin ? '<div class="form-msg ok">🔒 รายการนี้ยืนยันผลแล้ว (ผู้ดูแลระบบยังแก้ไขได้ — ผลที่ประกาศแล้วจะเปลี่ยนตาม)</div>' : ''}
+      ${teams.length ? `<div class="table-wrap score-table"><table><thead><tr><th>ทีม</th>
+        ${crit.map((x, i) => `<th class="sc" title="${esc(x.name)}">${esc(x.name)}<br><span class="muted small">เต็ม ${x.max}</span></th>`).join('')}
+        <th class="sc">รวม<br><span class="muted small">${full ? 'เต็ม ' + full : ''}</span></th><th>อันดับ</th><th>แก้อันดับ</th><th>เหรียญ</th></tr></thead><tbody>
+        ${teams.map(t => `<tr data-id="${esc(t.id)}"><td><b>${esc(teamLabel(t))}</b><div class="muted small">${esc(t.id)} · ${t.students.map(p => esc(fullName(p))).join(', ')}</div></td>
+          ${crit.map((x, i) => `<td class="sc"><input type="number" inputmode="decimal" min="0" max="${x.max}" step="any" data-c="${i}" value="${t.scores?.[i] ?? ''}" ${dis} aria-label="${esc(x.name)} ${esc(teamLabel(t))}"></td>`).join('')}
+          <td class="sc num"><b data-total></b><div class="muted small" data-pct></div></td>
+          <td data-rank class="small"></td>
+          <td><input type="number" min="1" step="1" class="rk" data-rm value="${t.rank_manual ?? ''}" placeholder="อัตโนมัติ" ${dis} aria-label="แก้อันดับ ${esc(teamLabel(t))}"></td>
+          <td><select data-mm ${dis} aria-label="เหรียญ ${esc(teamLabel(t))}">${medalOpts(t.medal_manual)}</select><div data-medal style="margin-top:4px"></div></td></tr>`).join('')}
+        </tbody></table></div>
+        <div class="save-bar"><span class="small muted" id="hint">${teams.some(t => t.scored_at) ? 'บันทึกล่าสุด ' + esc(thDate(teams.map(t => t.scored_at).filter(Boolean).sort().at(-1), { dateStyle: 'medium', timeStyle: 'short' })) + ' น.' : 'ยังไม่มีคะแนน'}</span>
+          <div class="btn-row">${locked ? '' : '<button class="btn" id="save">💾 บันทึกคะแนน</button>'}
+          ${verified ? (isAdmin ? '<button class="btn ghost" id="unlock">ปลดล็อกให้ครูแก้ไข</button>' : '') : '<button class="btn ghost" id="verify">✔ ยืนยันผล (ส่งผล)</button>'}</div></div>`
+        : '<p class="muted center">ยังไม่มีผู้สมัครในรายการนี้</p>'}
+    </div>`;
+    body.querySelector('#sheet').onclick = () => printScoreSheet(d.event, comp, teams);
+    body.querySelector('#xlsx').onclick = () => import('../xlsx.js').then(m => m.downloadXlsx(`ผล_${comp.name}.xlsx`, resultSheets([comp], teams)));
+    if (!teams.length) return;
+    const rowsEls = [...body.querySelectorAll('tr[data-id]')];
+    const read = () => rowsEls.map(tr => ({
+      id: tr.dataset.id,
+      scores: [...tr.querySelectorAll('[data-c]')].map(i => i.value === '' ? null : Number(i.value)),
+      rank_manual: tr.querySelector('[data-rm]').value,
+      medal_manual: tr.querySelector('[data-mm]').value,
+    }));
+    const refresh = () => {
+      const rows = read();
+      const res = computeResults(comp, rows, d.medal);
+      rowsEls.forEach((tr, k) => {
+        const r = res[tr.dataset.id];
+        const vals = rows[k].scores;
+        tr.querySelectorAll('[data-c]').forEach((inp, i) => {
+          const v = vals[i], bad = v !== null && (isNaN(v) || v < 0 || v > Number(crit[i].max));
+          inp.classList.toggle('bad', bad);
+        });
+        const partial = vals.some(v => v !== null) && vals.some(v => v === null);
+        tr.querySelector('[data-total]').textContent = r.total ?? (partial ? 'กรอกไม่ครบ' : '-');
+        tr.querySelector('[data-pct]').textContent = r.pct !== null ? r.pct + '%' : '';
+        tr.querySelector('[data-rank]').innerHTML = r.medal === ABSENT ? '-' : esc(rankLabel(r.finalRank)) + (r.rank && rows[k].rank_manual && Number(rows[k].rank_manual) !== r.rank ? `<div class="muted small">(อัตโนมัติ: ${r.rank})</div>` : '');
+        tr.querySelector('[data-medal]').innerHTML = medalHtml(r.medal);
+        tr.classList.toggle('absent', r.medal === ABSENT);
+      });
+      // อันดับซ้ำ
+      const ranks = Object.values(res).map(r => r.finalRank).filter(Boolean);
+      const tie = ranks.some((r, i) => ranks.indexOf(r) !== i);
+      const hint = body.querySelector('#hint');
+      if (dirty) hint.innerHTML = '<span class="gold">● มีการแก้ไขที่ยังไม่ได้บันทึก</span>' + (tie ? ' · มีอันดับเท่ากัน (แก้อันดับได้ถ้าต้องการตัดสินเสมอ)' : '');
+    };
+    body.querySelector('tbody').addEventListener('input', () => { dirty = true; refresh(); });
+    body.querySelector('tbody').addEventListener('change', () => { dirty = true; refresh(); });
+    // Enter = ไปช่องถัดไปด้านล่าง (กรอกเร็วเหมือน Excel)
+    body.querySelector('tbody').addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || !e.target.matches('[data-c],[data-rm]')) return;
+      e.preventDefault();
+      const tr = e.target.closest('tr'), sel = e.target.matches('[data-c]') ? `[data-c="${e.target.dataset.c}"]` : '[data-rm]';
+      const next = tr.nextElementSibling?.querySelector(sel);
+      if (next) { next.focus(); next.select?.(); }
+    });
+    refresh();
+
+    const save = async btn => {
+      const rows = read();
+      const bad = rows.some(r => r.scores.some((v, i) => v !== null && (isNaN(v) || v < 0 || v > Number(crit[i].max))));
+      if (bad) { toast('มีคะแนนเกินคะแนนเต็มหรือไม่ถูกต้อง (ช่องสีแดง)', 'err'); return false; }
+      busy(btn, true);
+      try {
+        const r = await api('saveScores', { comp_id: comp.id, rows: rows.map(x => ({ team_id: x.id, scores: x.scores, rank_manual: x.rank_manual, medal_manual: x.medal_manual })) });
+        d.teams = d.teams.filter(t => t.comp_id !== comp.id).concat(r.teams);
+        toast('บันทึกคะแนนแล้ว');
+        return true;
+      } catch (err) { toast(err.message, 'err'); return false; } finally { busy(btn, false); }
+    };
+    body.querySelector('#save')?.addEventListener('click', async e => { if (await save(e.currentTarget)) draw(); });
+    body.querySelector('#verify')?.addEventListener('click', async e => {
+      const btn = e.currentTarget;
+      if (!await confirmBox('ยืนยันผลการแข่งขัน', `ยืนยันผล "${comp.name}"? หลังยืนยันแล้วคะแนนจะถูกล็อก และผู้ดูแลระบบจะประกาศผลต่อไป`, 'ยืนยันผล')) return;
+      if (dirty && !await save(btn)) return;
+      busy(btn, true, 'กำลังยืนยัน…');
+      try {
+        await api('verifyResults', { comp_id: comp.id, verified: true });
+        d.teams.forEach(t => { if (t.comp_id === comp.id) t.verified = true; });
+        toast('ยืนยันผลแล้ว'); draw();
+      } catch (err) { toast(err.message, 'err'); busy(btn, false); }
+    });
+    body.querySelector('#unlock')?.addEventListener('click', async e => {
+      if (!await confirmBox('ปลดล็อกผล', 'ปลดล็อกให้ครูแก้ไขคะแนน? ถ้าประกาศผลไปแล้วจะถูกยกเลิกการประกาศชั่วคราว', 'ปลดล็อก', true)) return;
+      const btn = e.currentTarget;
+      busy(btn, true);
+      try {
+        await api('verifyResults', { comp_id: comp.id, verified: false });
+        d.teams.forEach(t => { if (t.comp_id === comp.id) t.verified = false; });
+        comp.results_published = false;
+        toast('ปลดล็อกแล้ว'); draw();
+      } catch (err) { toast(err.message, 'err'); busy(btn, false); }
+    });
+  }
+
   draw();
+  return () => removeEventListener('beforeunload', onUnload);
 }

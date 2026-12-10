@@ -9,10 +9,10 @@ const SCHEMA = {
   Competitions: ['id', 'name', 'department', 'levels', 'type', 'min_members', 'max_members', 'max_teachers',
     'quota_per_school', 'max_teams_total', 'time_start', 'time_end', 'report_time', 'venue', 'description',
     'rules', 'equipment_self', 'equipment_provided', 'criteria', 'prizes', 'contact_name', 'contact_phone',
-    'active', 'results_published', 'sort', 'updated_at'],
+    'active', 'results_published', 'sort', 'updated_at', 'medal_by'],
   Schools: ['id', 'name', 'district', 'created_at'],
   Teams: ['id', 'comp_id', 'school_id', 'school_name', 'team_no', 'coord_name', 'coord_phone', 'edit_hash',
-    'status', 'created_at', 'updated_at', 'total', 'rank', 'rank_manual', 'medal', 'verified'],
+    'status', 'created_at', 'updated_at', 'total', 'rank', 'rank_manual', 'medal', 'verified', 'medal_manual', 'percent'],
   Members: ['team_id', 'comp_id', 'role', 'prefix', 'first_name', 'last_name', 'grade', 'seq', 'cert_no', 'cert_file_id'],
   Scores: ['team_id', 'comp_id', 'scores', 'total', 'updated_by', 'updated_at'],
   Users: ['username', 'display_name', 'role', 'comp_ids', 'salt', 'hash', 'active', 'updated_at'],
@@ -49,8 +49,16 @@ function sheet_(name) {
 /** อ่านทั้งชีตเป็น array ของ object (มี _row = เลขแถวจริง) */
 function readAll_(name) {
   if (_db[name]) return _db[name];
-  const v = sheet_(name).getDataRange().getValues();
-  const head = v.shift() || [];
+  const sh = sheet_(name);
+  const v = sh.getDataRange().getValues();
+  let head = v.shift() || [];
+  const cols = SCHEMA[name];
+  if (cols && head.length < cols.length && head.every((h, i) => h === cols[i])) {
+    // ชีตจากรุ่นก่อน: เติมหัวคอลัมน์ที่เพิ่มใหม่ต่อท้าย
+    sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold').setBackground('#1E4D3A').setFontColor('#EDE6D6');
+    sh.getRange(1, head.length + 1, sh.getMaxRows(), cols.length - head.length).setNumberFormat('@');
+    head = cols.slice();
+  }
   const rows = v
     .map((r, i) => {
       const o = { _row: i + 2 };
@@ -87,6 +95,23 @@ function update_(name, row, obj) {
   const cur = rng.getValues()[0];
   cols.forEach((c, j) => { if (obj[c] !== undefined) cur[j] = obj[c] === null ? '' : obj[c]; });
   rng.setValues([cur]);
+  invalidate_(name);
+}
+
+/** แก้หลายแถวในการเขียนครั้งเดียว: patches = [{ row, obj }] */
+function patchRows_(name, patches) {
+  if (!patches.length) return;
+  const cols = SCHEMA[name];
+  const sh = sheet_(name);
+  const last = sh.getLastRow();
+  if (last < 2) return;
+  const rng = sh.getRange(2, 1, last - 1, cols.length);
+  const vals = rng.getValues();
+  patches.forEach(p => {
+    const r = vals[p.row - 2];
+    if (r) cols.forEach((c, j) => { if (p.obj[c] !== undefined) r[j] = p.obj[c] === null ? '' : p.obj[c]; });
+  });
+  rng.setValues(vals);
   invalidate_(name);
 }
 

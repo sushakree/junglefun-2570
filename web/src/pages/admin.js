@@ -1,10 +1,10 @@
 import { api, invalidatePublic } from '../api.js';
-import { esc, toast, busy, fullName, downloadCsv, thDate, modal, confirmBox } from '../util.js';
+import { esc, toast, busy, fullName, downloadCsv, thDate, modal, confirmBox, medalTally, ABSENT } from '../util.js';
 import { GRADES } from '../config.js';
-import { requireLogin, staffBar, bindStaffBar, teamsCsvRows } from './staff.js';
+import { requireLogin, staffBar, bindStaffBar, teamsCsvRows, resultSheets } from './staff.js';
 import { teamForm } from './register.js';
 
-const TABS = [['teams', 'ทีมที่สมัคร'], ['comps', 'รายการแข่งขัน'], ['schools', 'โรงเรียน'], ['users', 'ผู้ใช้'], ['settings', 'ตั้งค่างาน']];
+const TABS = [['teams', 'ทีมที่สมัคร'], ['comps', 'รายการแข่งขัน'], ['results', 'ผลการแข่งขัน'], ['schools', 'โรงเรียน'], ['users', 'ผู้ใช้'], ['settings', 'ตั้งค่างาน']];
 
 export async function pageAdmin(app) {
   const s = requireLogin(app, ['admin']);
@@ -29,7 +29,7 @@ export async function pageAdmin(app) {
       <div id="pane"></div></section>`;
     bindStaffBar(app);
     app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; sessionStorage.setItem('jf_tab', tab); draw(); });
-    ({ teams: paneTeams, comps: paneComps, schools: paneSchools, users: paneUsers, settings: paneSettings })[tab](app.querySelector('#pane'));
+    ({ teams: paneTeams, comps: paneComps, results: paneResults, schools: paneSchools, users: paneUsers, settings: paneSettings })[tab](app.querySelector('#pane'));
   }
 
   // ---------- ทีม ----------
@@ -130,11 +130,14 @@ export async function pageAdmin(app) {
         <div class="field"><label>อุปกรณ์ที่โรงเรียนจัดให้</label><textarea name="equipment_provided">${v('equipment_provided')}</textarea></div></div>
       <div class="field"><span class="label">เกณฑ์การให้คะแนน <b id="sum" class="gold"></b></span><div id="crit"></div>
         <button type="button" class="btn subtle sm" id="addc" style="margin-top:6px">+ เพิ่มเกณฑ์</button></div>
+      <div class="field"><label>วิธีให้เหรียญ</label><select name="medal_by">
+        <option value="score" ${c.medal_by !== 'rank' ? 'selected' : ''}>ตามเกณฑ์คะแนน (ร้อยละของคะแนนเต็ม ทอง/เงิน/ทองแดง/เข้าร่วม)</option>
+        <option value="rank" ${c.medal_by === 'rank' ? 'selected' : ''}>ตามอันดับ (ที่ 1 ทอง · ที่ 2 เงิน · ที่ 3 ทองแดง · ที่เหลือเข้าร่วม) เหมาะกับกีฬา/แข่งแพ้คัดออก</option></select></div>
       <div class="field"><label>รางวัล</label><textarea name="prizes">${v('prizes')}</textarea></div>
       <div class="row"><div class="field"><label>ครูผู้รับผิดชอบ</label><input name="contact_name" value="${v('contact_name')}"></div>
         <div class="field"><label>เบอร์ติดต่อ</label><input name="contact_phone" value="${v('contact_phone')}"></div></div>
       <div class="checks"><label><input type="checkbox" name="active" ${c.active === false ? '' : 'checked'}> เปิดใช้งาน (แสดงบนเว็บและรับสมัคร)</label>
-        <label><input type="checkbox" name="results_published" ${c.results_published ? 'checked' : ''}> ประกาศผลรายการนี้</label></div>
+</div>
       ${users ? `<p class="small muted">ครูที่ดูแล: ${esc(users)}</p>` : ''}
       <button class="btn block" style="margin-top:16px">บันทึกรายการ</button></form>`, { wide: true });
     const f = dl.querySelector('form');
@@ -153,11 +156,57 @@ export async function pageAdmin(app) {
         .forEach(k => { data[k] = f[k].value; });
       data.levels = [...f.querySelectorAll('[name=lv]:checked')].map(i => i.value);
       data.active = f.active.checked;
-      data.results_published = f.results_published.checked;
+      data.medal_by = f.medal_by.value;
       data.criteria = [...critBox.querySelectorAll('.crit')].map(r => ({ name: r.querySelector('[data-k=name]').value, max: r.querySelector('[data-k=max]').value }));
       if (!data.levels.length) return toast('กรุณาเลือกระดับชั้นอย่างน้อย 1 ชั้น', 'err');
       if (await run(e.submitter, () => api('saveCompetition', data), 'บันทึกรายการแล้ว')) dl.close();
     };
+  }
+
+  // ---------- ผลการแข่งขัน ----------
+  function paneResults(p) {
+    const on = d.config.RESULTS_PUBLIC === 'TRUE';
+    const info = d.competitions.map(c => {
+      const ts = d.teams.filter(t => t.comp_id === c.id && t.status !== 'cancelled');
+      const done = ts.filter(t => t.total !== null || t.rank_manual || t.medal_manual).length;
+      const verified = ts.length > 0 && ts.every(t => t.verified);
+      const m = k => ts.filter(t => t.medal === k).length;
+      return { c, ts, done, verified, medals: [m('ทอง'), m('เงิน'), m('ทองแดง'), m('เข้าร่วม')] };
+    });
+    const ready = info.filter(x => x.verified && !x.c.results_published);
+    const tallyIn = {};
+    info.filter(x => x.c.results_published).forEach(x => { tallyIn[x.c.id] = x.ts.filter(t => t.medal && t.medal !== ABSENT).map(t => ({ school: t.school, medal: t.medal })); });
+    const tally = medalTally(tallyIn);
+    p.innerHTML = `<div class="card" style="margin-bottom:16px"><div class="toolbar" style="justify-content:space-between;margin:0">
+        <div><b>หน้าประกาศผลสาธารณะ:</b> ${on ? '<span class="chip ok">เปิดอยู่</span>' : '<span class="chip">ปิดอยู่</span>'}
+          <div class="small muted">เปิดแล้วผู้เข้าชมเห็นผลเฉพาะรายการที่กด "ประกาศผล" · หน้าเว็บอัปเดตเองทุก 30 วินาที</div></div>
+        <div class="btn-row"><button class="btn ${on ? 'ghost' : ''} sm" id="master">${on ? 'ปิดหน้าประกาศผล' : 'เปิดหน้าประกาศผล'}</button>
+          ${ready.length ? `<button class="btn sm" id="pubAll">ประกาศทุกรายการที่ยืนยันแล้ว (${ready.length})</button>` : ''}
+          <button class="btn subtle sm" id="xlsx">⬇ Excel ผลทั้งหมด</button><button class="btn subtle sm" id="rf">รีเฟรช</button></div></div></div>
+      <div class="table-wrap"><table><thead><tr><th>รายการ</th><th>กรอกผลแล้ว</th><th>🥇</th><th>🥈</th><th>🥉</th><th>เข้าร่วม</th><th>สถานะ</th><th></th></tr></thead><tbody>
+      ${info.map(x => `<tr><td><b>${esc(x.c.name)}</b><div class="small muted">${x.c.medal_by === 'rank' ? 'เหรียญตามอันดับ' : 'เหรียญตามคะแนน'}</div></td>
+        <td>${x.done}/${x.ts.length}</td>${x.medals.map(n => `<td>${n || ''}</td>`).join('')}
+        <td>${x.c.results_published ? '<span class="chip ok">ประกาศแล้ว</span>' : x.verified ? '<span class="chip gold">ยืนยันแล้ว</span>' : x.ts.length ? '<span class="chip">รอผล</span>' : '<span class="chip">ไม่มีผู้สมัคร</span>'}</td>
+        <td><div class="btn-row" style="flex-wrap:nowrap"><button class="btn subtle sm" data-score="${esc(x.c.id)}">ดู/แก้คะแนน</button>
+          ${x.c.results_published ? `<button class="btn danger sm" data-unpub="${esc(x.c.id)}">ยกเลิกประกาศ</button>` : x.verified ? `<button class="btn sm" data-pub="${esc(x.c.id)}">ประกาศผล</button>` : ''}</div></td></tr>`).join('') || '<tr><td colspan="8" class="muted center">ยังไม่มีรายการ</td></tr>'}
+      </tbody></table></div>
+      <div class="card" style="margin-top:16px"><h3 class="gold">สรุปเหรียญรายโรงเรียน <span class="small muted">(เฉพาะรายการที่ประกาศแล้ว)</span></h3>
+        ${tally.length ? `<div class="table-wrap"><table><thead><tr><th>#</th><th>โรงเรียน</th><th>ทอง</th><th>เงิน</th><th>ทองแดง</th><th>เข้าร่วม</th></tr></thead><tbody>
+        ${tally.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.school)}</td><td>${x.gold}</td><td>${x.silver}</td><td>${x.bronze}</td><td>${x.join}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">ยังไม่มีรายการที่ประกาศผล</p>'}</div>`;
+    p.querySelector('#master').onclick = e => run(e.currentTarget, () => api('saveConfig', { RESULTS_PUBLIC: on ? 'FALSE' : 'TRUE' }), on ? 'ปิดหน้าประกาศผลแล้ว' : 'เปิดหน้าประกาศผลแล้ว');
+    p.querySelector('#pubAll')?.addEventListener('click', async e => {
+      const btn = e.currentTarget;
+      if (await confirmBox('ประกาศผล', `ประกาศผล ${ready.length} รายการ: ${ready.map(x => x.c.name).join(', ')}`, 'ประกาศผล')) run(btn, () => api('publishResults', { comp_ids: ready.map(x => x.c.id), published: true }), 'ประกาศผลแล้ว');
+    });
+    p.querySelector('#rf').onclick = e => run(e.currentTarget, async () => {}, 'อัปเดตข้อมูลแล้ว');
+    p.querySelector('#xlsx').onclick = () => import('../xlsx.js').then(m => m.downloadXlsx(`ผลการแข่งขัน_${new Date().toISOString().slice(0, 10)}.xlsx`, resultSheets(d.competitions, d.teams)));
+    p.querySelectorAll('[data-pub]').forEach(b => b.onclick = () => run(b, () => api('publishResults', { comp_id: b.dataset.pub, published: true }), 'ประกาศผลแล้ว'));
+    p.querySelectorAll('[data-unpub]').forEach(b => b.onclick = async () => {
+      if (await confirmBox('ยกเลิกประกาศผล', `ซ่อนผล "${compName(b.dataset.unpub)}" จากหน้าประกาศผล?`, 'ยกเลิกประกาศ', true)) run(b, () => api('publishResults', { comp_id: b.dataset.unpub, published: false }), 'ยกเลิกประกาศแล้ว');
+    });
+    p.querySelectorAll('[data-score]').forEach(b => b.onclick = () => {
+      sessionStorage.setItem('jf_staff_comp', b.dataset.score); sessionStorage.setItem('jf_staff_view', 'score'); location.hash = '#/staff';
+    });
   }
 
   // ---------- โรงเรียน ----------

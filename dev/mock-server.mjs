@@ -82,6 +82,11 @@ console.log = (...a) => { logs.push(a.join(' ')); origLog(...a); };
 ctx.__setup();
 // เซิร์ฟเวอร์จำลองเท่านั้น: รหัส admin คงที่ = mockadmin
 vm.runInContext("(() => { const u = readAll_('Users')[0]; update_('Users', u._row, { salt: 'mock', hash: hashPw_('mockadmin', 'mock') }); })()", ctx);
+// จำลองชีตจากรุ่นก่อน (หัวคอลัมน์ไม่ครบ) เพื่อทดสอบการเติมหัวคอลัมน์อัตโนมัติ (MOCK_LEGACY=1)
+if (process.env.MOCK_LEGACY === '1') {
+  ss.getSheetByName('Teams').rows[0].length = 16;
+  ss.getSheetByName('Competitions').rows.forEach(r => { r.length = 26; });
+}
 // ตั้งช่วงรับสมัครให้เปิดอยู่ตอนทดสอบ (ถ้า MOCK_OPEN=1)
 if (process.env.MOCK_OPEN === '1') {
   const cfg = ss.getSheetByName('Config');

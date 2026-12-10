@@ -16,6 +16,10 @@ const ROUTES = {
   me: (d, t) => auth_(t),
   changePassword: (d, t) => changePassword_(auth_(t), d),
   staffData: (d, t) => staffData_(auth_(t, ['admin', 'staff'])),
+  saveScores: (d, t) => saveScores_(auth_(t, ['admin', 'staff']), d),
+  verifyResults: (d, t) => verifyResults_(auth_(t, ['admin', 'staff']), d),
+  // ผู้ดูแลระบบ: ประกาศผล
+  publishResults: (d, t) => publishResults_(auth_(t, ['admin']), d),
   // ผู้ดูแลระบบ
   adminData: (d, t) => adminData_(auth_(t, ['admin'])),
   saveCompetition: (d, t) => saveCompetition_(auth_(t, ['admin']), d),

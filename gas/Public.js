@@ -16,7 +16,7 @@ function compPublic_(c) {
     time_start: c.time_start, time_end: c.time_end, report_time: c.report_time, venue: c.venue,
     description: c.description, rules: c.rules, equipment_self: c.equipment_self, equipment_provided: c.equipment_provided,
     criteria: parseJson_(c.criteria, []), prizes: c.prizes, contact_name: c.contact_name, contact_phone: c.contact_phone,
-    results_published: bool_(c.results_published), sort: num_(c.sort, 99),
+    results_published: bool_(c.results_published), sort: num_(c.sort, 99), medal_by: c.medal_by === 'rank' ? 'rank' : 'score',
   };
 }
 
@@ -70,14 +70,7 @@ function getPublic_() {
   });
 
   // ผลการแข่งขัน (เฉพาะรายการที่ประกาศแล้ว และเมื่อเปิดหน้าประกาศผล)
-  const results = {};
-  if (bool_(cfg.RESULTS_PUBLIC)) {
-    comps.filter(c => c.results_published).forEach(c => {
-      results[c.id] = teams.filter(t => t.comp_id === c.id && bool_(t.verified))
-        .map(t => ({ school: t.school_name, team_no: num_(t.team_no, 1), total: t.total === '' ? null : num_(t.total), rank: num_(t.rank_manual || t.rank, 0) || null, medal: t.medal || '' }))
-        .sort((a, b) => (a.rank || 999) - (b.rank || 999));
-    });
-  }
+  const results = bool_(cfg.RESULTS_PUBLIC) ? publicResults_(comps, teams) : {};
 
   const out = {
     event: {

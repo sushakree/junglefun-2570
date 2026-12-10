@@ -3,6 +3,8 @@
  */
 function teamsWithMembers_(filterFn) {
   const members = readAll_('Members');
+  const scores = {};
+  readAll_('Scores').forEach(s => { scores[s.team_id] = s; });
   const byTeam = {};
   members.forEach(m => { (byTeam[m.team_id] = byTeam[m.team_id] || []).push(m); });
   const pick = m => ({ prefix: m.prefix, first_name: m.first_name, last_name: m.last_name, grade: m.grade });
@@ -11,7 +13,10 @@ function teamsWithMembers_(filterFn) {
     return {
       id: t.id, comp_id: t.comp_id, school_id: t.school_id, school: t.school_name, team_no: num_(t.team_no, 1),
       coord_name: t.coord_name, coord_phone: t.coord_phone, status: t.status, created_at: t.created_at, updated_at: t.updated_at,
-      total: t.total, rank: t.rank, rank_manual: t.rank_manual, medal: t.medal, verified: bool_(t.verified),
+      total: t.total === '' ? null : num_(t.total), percent: t.percent === '' ? null : num_(t.percent),
+      rank: num_(t.rank, 0) || null, rank_manual: num_(t.rank_manual, 0) || null, medal: t.medal, medal_manual: t.medal_manual || '',
+      verified: bool_(t.verified), scores: scores[t.id] ? parseJson_(scores[t.id].scores, []) : [],
+      scored_by: scores[t.id] ? scores[t.id].updated_by : '', scored_at: scores[t.id] ? scores[t.id].updated_at : '',
       students: ms.filter(m => m.role === 'student').map(pick),
       teachers: ms.filter(m => m.role === 'teacher').map(pick),
     };
@@ -40,7 +45,12 @@ function staffData_(me) {
   const all = me.role === 'admin';
   const comps = readAll_('Competitions').filter(c => all || me.comp_ids.indexOf(c.id) >= 0).map(compAdmin_);
   const ids = comps.map(c => c.id);
-  return { me, competitions: comps, teams: teamsWithMembers_(t => ids.indexOf(t.comp_id) >= 0 && t.status !== 'cancelled') };
+  const cfg = config_();
+  return {
+    me, competitions: comps, teams: teamsWithMembers_(t => ids.indexOf(t.comp_id) >= 0 && t.status !== 'cancelled'),
+    event: { name: cfg.EVENT_NAME, host: cfg.HOST_SCHOOL, date: cfg.EVENT_DATE },
+    medal: { gold: num_(cfg.MEDAL_GOLD, 80), silver: num_(cfg.MEDAL_SILVER, 70), bronze: num_(cfg.MEDAL_BRONZE, 60) },
+  };
 }
 
 function saveCompetition_(me, d) {
@@ -60,7 +70,7 @@ function saveCompetition_(me, d) {
     equipment_self: text_(d.equipment_self, 2000), equipment_provided: text_(d.equipment_provided, 2000),
     criteria: JSON.stringify(criteria), prizes: text_(d.prizes, 1000), contact_name: str_(d.contact_name, 100),
     contact_phone: str_(d.contact_phone, 30), active: d.active === false ? 'FALSE' : 'TRUE',
-    results_published: d.results_published ? 'TRUE' : 'FALSE', sort: num_(d.sort, 99), updated_at: nowIso_(),
+    sort: num_(d.sort, 99), updated_at: nowIso_(), medal_by: d.medal_by === 'rank' ? 'rank' : 'score',
   };
   return withLock_(() => {
     const cur = d.id ? readAll_('Competitions').find(c => c.id === d.id) : null;
@@ -68,10 +78,12 @@ function saveCompetition_(me, d) {
       update_('Competitions', cur._row, rec);
       rec.id = cur.id;
     } else {
+      rec.results_published = 'FALSE';
       rec.id = 'C' + String(nextSeq_('COMP_SEQ')).padStart(2, '0');
       append_('Competitions', rec);
     }
     log_(me.username, cur ? 'updateCompetition' : 'createCompetition', { id: rec.id, name });
+    if (cur) recompute_(rec.id); // เกณฑ์/วิธีให้เหรียญอาจเปลี่ยน
     clearPublicCache_();
     return compAdmin_(readAll_('Competitions').find(c => c.id === rec.id));
   });

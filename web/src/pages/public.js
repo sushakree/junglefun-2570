@@ -1,5 +1,5 @@
 import { getPublic } from '../api.js';
-import { esc, thDate, num, regState, medalHtml } from '../util.js';
+import { esc, thDate, num, regState, medalHtml, rankLabel, medalTally } from '../util.js';
 import { animateBars } from '../fx.js';
 
 function compCard(c, st) {
@@ -191,7 +191,68 @@ export async function pageDashboard(app) {
 }
 
 export async function pageResults(app) {
-  const draw = async (force) => {
+  const seenKey = 'jf_seen_results';
+  let seen = new Set(JSON.parse(sessionStorage.getItem(seenKey) || 'null') || []);
+  let first = !sessionStorage.getItem(seenKey);
+  const f = { dept: '', q: '' };
+  let data = null;
+
+  const podium = r => {
+    const top = r.filter(x => x.rank && x.rank <= 3).slice(0, 3);
+    if (!top.length) return '';
+    return `<div class="podium">${top.map(x => `<div class="pod r${x.rank}"><div class="pod-rank">${x.rank === 1 ? '🏆' : x.rank === 2 ? '🥈' : '🥉'}</div>
+      <div class="pod-label">${esc(rankLabel(x.rank))}</div><div class="pod-school">${esc(x.school)}${x.team_no > 1 ? ` <span class="small muted">(ทีม ${x.team_no})</span>` : ''}</div>
+      ${x.total !== null ? `<div class="pod-score">${x.total} คะแนน</div>` : ''}${medalHtml(x.medal)}</div>`).join('')}</div>`;
+  };
+
+  const render = () => {
+    const d = data;
+    const comps = d.competitions;
+    const done = comps.filter(c => d.results[c.id]);
+    const fresh = done.filter(c => !seen.has(c.id) && !first).map(c => c.id);
+    const tally = medalTally(d.results);
+    const depts = [...new Set(comps.map(c => c.department).filter(Boolean))];
+    const show = comps.filter(c => (!f.dept || c.department === f.dept)
+      && (!f.q || c.name.includes(f.q) || (d.results[c.id] || []).some(x => x.school.includes(f.q))));
+    show.sort((a, b) => !!d.results[b.id] - !!d.results[a.id] || fresh.includes(b.id) - fresh.includes(a.id) || a.sort - b.sort);
+    app.innerHTML = `<section class="wrap section">
+      <div class="center"><div class="eyebrow"><span class="live-dot"></span>Live Results</div><h2>ประกาศผลการแข่งขัน</h2><div class="divider">✦</div>
+      <p class="small muted">ประกาศแล้ว <b class="gold">${done.length}</b>/${comps.length} รายการ · อัปเดตอัตโนมัติทุก 30 วินาที · ล่าสุด ${esc(thDate(d.event.now, { timeStyle: 'short' }))} น.</p>
+      <div class="progress"><i style="width:${comps.length ? done.length / comps.length * 100 : 0}%"></i></div></div>
+
+      ${tally.length ? `<div class="card lux" style="margin-top:22px" data-reveal><h3 class="gold">🏅 สรุปเหรียญรายโรงเรียน</h3>
+        <div class="table-wrap"><table class="tally"><thead><tr><th>#</th><th>โรงเรียน</th><th class="num">🥇 ทอง</th><th class="num">🥈 เงิน</th><th class="num">🥉 ทองแดง</th><th class="num">เข้าร่วม</th></tr></thead><tbody>
+        ${tally.map((x, i) => `<tr class="${f.q && x.school.includes(f.q) ? 'hl' : ''}"><td>${i + 1}</td><td>${esc(x.school)}</td><td class="num">${x.gold}</td><td class="num">${x.silver}</td><td class="num">${x.bronze}</td><td class="num">${x.join}</td></tr>`).join('')}
+        </tbody></table></div></div>` : ''}
+
+      <div class="toolbar" style="margin-top:26px">
+        <input id="q" placeholder="ค้นหาชื่อรายการหรือโรงเรียน…" value="${esc(f.q)}">
+        <select id="dept"><option value="">ทุกกลุ่มสาระ</option>${depts.map(x => `<option ${x === f.dept ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+      </div>
+      <div class="results-grid">${show.filter(c => d.results[c.id]).map(c => {
+        const r = d.results[c.id];
+        const rest = r.filter(x => !(x.rank && x.rank <= 3));
+        return `<div class="card lux result-card ${fresh.includes(c.id) ? 'fresh' : ''}" data-reveal>
+          <div class="small muted">${esc(c.department || '')}${fresh.includes(c.id) ? ' <span class="chip gold">ใหม่</span>' : ''}</div>
+          <h3 class="gold">${esc(c.name)}</h3>${podium(r)}
+          ${rest.length ? `<details ${r.length <= 6 ? 'open' : ''}><summary class="small">ผลทั้งหมด ${r.length} ${c.max_members > 1 ? 'ทีม' : 'คน'}</summary><div class="table-wrap" style="margin-top:8px"><table>
+            <thead><tr><th>อันดับ</th><th>โรงเรียน</th><th class="num">คะแนน</th><th>รางวัล</th></tr></thead><tbody>
+            ${r.map(x => `<tr class="${f.q && x.school.includes(f.q) ? 'hl' : ''}"><td>${x.rank ?? '-'}</td><td>${esc(x.school)}${x.team_no > 1 ? ` (ทีม ${x.team_no})` : ''}</td><td class="num">${x.total ?? '-'}</td><td>${medalHtml(x.medal)}</td></tr>`).join('')}
+            </tbody></table></div></details>` : ''}
+        </div>`;
+      }).join('')}</div>
+      ${show.some(c => !d.results[c.id]) ? `<div class="card pending-list" style="margin-top:20px" data-reveal><h3>⏳ รอประกาศผล <span class="small muted">${show.filter(c => !d.results[c.id]).length} รายการ</span></h3>
+        <div class="meta">${show.filter(c => !d.results[c.id]).map(c => `<span class="chip">${esc(c.name)}</span>`).join('')}</div></div>` : ''}
+      ${show.length ? '' : '<p class="muted center">ไม่พบรายการที่ค้นหา</p>'}</section>`;
+    const q = app.querySelector('#q');
+    q.oninput = () => { f.q = q.value.trim(); const pos = q.selectionStart; render(); const nq = app.querySelector('#q'); nq.focus(); nq.setSelectionRange(pos, pos); };
+    app.querySelector('#dept').onchange = e => { f.dept = e.target.value; render(); };
+    done.forEach(c => seen.add(c.id));
+    first = false;
+    sessionStorage.setItem(seenKey, JSON.stringify([...seen]));
+  };
+
+  const draw = async force => {
     const d = await getPublic(force);
     if (!d.event.results_public) {
       app.innerHTML = `<section class="wrap section center"><div class="card lux" style="max-width:640px;margin:auto" data-reveal>
@@ -200,19 +261,8 @@ export async function pageResults(app) {
         <a class="btn ghost" href="#/competitions">ดูรายการแข่งขัน</a></div></section>`;
       return;
     }
-    const comps = d.competitions;
-    const done = comps.filter(c => d.results[c.id]);
-    app.innerHTML = `<section class="wrap section">
-      <div class="center"><div class="eyebrow">Live Results</div><h2>ประกาศผลการแข่งขัน</h2><div class="divider">✦</div>
-      <p class="small muted">ประกาศแล้ว ${done.length}/${comps.length} รายการ · อัปเดตอัตโนมัติทุก 30 วินาที</p></div>
-      <div class="grid c2">${comps.map(c => {
-        const r = d.results[c.id];
-        if (!r) return `<div class="card" data-reveal><h3>${esc(c.name)}</h3><p class="muted" style="margin:0">⏳ รอประกาศผล</p></div>`;
-        return `<div class="card lux" data-reveal><h3 class="gold">${esc(c.name)}</h3><div class="table-wrap"><table>
-          <thead><tr><th>อันดับ</th><th>โรงเรียน</th><th style="text-align:right">คะแนน</th><th>รางวัล</th></tr></thead><tbody>
-          ${r.map(x => `<tr><td>${x.rank ?? '-'}</td><td>${esc(x.school)}${x.team_no > 1 ? ` (ทีม ${x.team_no})` : ''}</td><td class="num">${x.total ?? '-'}</td><td>${medalHtml(x.medal)}</td></tr>`).join('')}
-          </tbody></table></div></div>`;
-      }).join('')}</div></section>`;
+    data = d;
+    render();
   };
   await draw(false);
   const t = setInterval(() => draw(true).catch(() => {}), 30000);
