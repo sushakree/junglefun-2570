@@ -11,10 +11,10 @@ export function thDate(iso, opts = { dateStyle: 'long' }) {
   if (!iso) return '-';
   const d = new Date(iso.length === 10 ? iso + 'T00:00:00+07:00' : iso);
   if (isNaN(d)) return iso;
-  return new Intl.DateTimeFormat('th-TH', { timeZone: TZ, ...opts }).format(d);
+  return new Intl.DateTimeFormat('th-TH-u-nu-latn', { timeZone: TZ, ...opts }).format(d);
 }
 export function thDateTime(iso) { return thDate(iso, { dateStyle: 'medium', timeStyle: 'short' }) + ' น.'; }
-export function num(n) { return new Intl.NumberFormat('th-TH').format(n || 0); }
+export function num(n) { return new Intl.NumberFormat('th-TH-u-nu-latn').format(n || 0); }
 
 export function toast(msg, type = '') {
   const el = document.createElement('div');
