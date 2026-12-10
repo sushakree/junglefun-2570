@@ -41,7 +41,7 @@
   <rect x="32" y="136" width="176" height="36" rx="5" fill="#08170F" stroke="url(#gold)" stroke-width="1.6"/>
   <text x="120" y="161" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="19" font-weight="700" letter-spacing="3.5" fill="url(#gold)">JUNGLE FUN</text>
 
-  <text font-family="'Sukhumvit Set', 'Anuphan', 'Leelawadee UI', Tahoma, sans-serif" font-size="11" font-weight="600" letter-spacing=".6" fill="#EDE6D6">
+  <text font-family="'Noto Sans Thai', 'Leelawadee UI', Tahoma, sans-serif" font-size="11" font-weight="600" letter-spacing=".6" fill="#EDE6D6">
     <textPath href="#arcBot" startOffset="50%" text-anchor="middle">มันส์วิชาการ · สานทักษะอาชีพ</textPath>
   </text>
 </svg>

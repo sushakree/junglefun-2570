@@ -16,8 +16,7 @@
   --ok: #7FCB9E;
   --radius: 16px;
   --shadow: 0 18px 50px rgba(0, 0, 0, .45);
-  /* ฟอนต์ไทย Sukhumvit (มีในเครื่อง Apple) → เครื่องอื่นใช้ Anuphan จากผู้ออกแบบเดียวกัน (Cadson Demak) */
-  --thai: 'Sukhumvit Set', 'SukhumvitSet-Text', 'Anuphan', 'Leelawadee UI', Tahoma, sans-serif;
+  --thai: 'Noto Sans Thai', 'Leelawadee UI', Tahoma, sans-serif;
   --serif: Georgia, 'Times New Roman', var(--thai);
   --sans: var(--thai);
   color-scheme: dark;
@@ -151,7 +150,7 @@ main { min-height: 70vh; padding-bottom: 64px; }
 .hero .lead { font-size: clamp(1.05rem, 2.4vw, 1.3rem); color: var(--cream); opacity: .9; }
 .countdown { display: inline-flex; gap: 12px; margin: 26px 0; }
 .countdown div { min-width: 78px; padding: 12px 8px; border: 1px solid var(--line); border-radius: 14px; background: rgba(6, 19, 13, .5); }
-.countdown b { display: block; font: 700 1.9rem var(--serif); color: var(--gold-l); }
+.countdown b { display: block; font: 700 1.9rem var(--sans); color: var(--gold-l); }
 .countdown span { font-size: .78rem; color: var(--muted); }
 .reg-status { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; font-size: .9rem; border: 1px solid var(--line); }
 .reg-status .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 10px var(--gold); }
@@ -212,7 +211,7 @@ select option { background: var(--card-solid); }
 
 /* ----- ตัวเลขสรุป ----- */
 .stat { text-align: center; padding: 22px 12px; }
-.stat b { display: block; font: 700 clamp(2rem, 5vw, 2.8rem) var(--serif); color: var(--gold-l); line-height: 1.1; }
+.stat b { display: block; font: 700 clamp(2rem, 5vw, 2.8rem) var(--sans); color: var(--gold-l); line-height: 1.1; }
 .stat span { color: var(--muted); font-size: .92rem; }
 .bars { display: flex; flex-direction: column; gap: 14px; }
 .bar-row { display: grid; grid-template-columns: minmax(120px, 34%) 1fr 64px; gap: 12px; align-items: center; }
@@ -258,7 +257,7 @@ dialog .x { background: none; border: 0; color: var(--muted); font-size: 1.6rem;
 
 /* ----- บัตรรหัสทีม ----- */
 .ticket { text-align: center; padding: 28px; border: 1px dashed var(--gold); border-radius: 18px; background: rgba(6, 19, 13, .6); }
-.ticket .code { font: 700 2rem var(--serif); letter-spacing: .12em; color: var(--gold-l); }
+.ticket .code { font: 700 2rem var(--sans); letter-spacing: .12em; color: var(--gold-l); }
 
 /* ----- ผลรางวัล ----- */
 .medal { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; padding: 3px 12px; border-radius: 999px; font-size: .85rem; }

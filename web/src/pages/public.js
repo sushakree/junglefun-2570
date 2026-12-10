@@ -67,7 +67,7 @@ export async function pageHome(app) {
         ['2', 'กรอกข้อมูล', 'ระบุโรงเรียน ผู้ประสานงาน นักเรียน และครูผู้ฝึกสอน'],
         ['3', 'เก็บรหัสทีม', 'บันทึกรหัสทีมและรหัสแก้ไขไว้ ใช้แก้ไขข้อมูลได้จนถึงวันปิดรับ'],
         ['4', 'มาแข่งขัน', `รายงานตัวตามเวลาของแต่ละรายการ วันที่ ${thDate(ev.date)}`],
-      ].map(([n, t, s]) => `<div class="card" data-reveal><div class="gold" style="font:700 2rem var(--serif)">${n}</div><h3>${t}</h3><p class="muted small" style="margin:0">${esc(s)}</p></div>`).join('')}
+      ].map(([n, t, s]) => `<div class="card" data-reveal><div class="gold" style="font:700 2rem var(--sans)">${n}</div><h3>${t}</h3><p class="muted small" style="margin:0">${esc(s)}</p></div>`).join('')}
     </div>
   </section>`;
 
