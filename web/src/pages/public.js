@@ -29,6 +29,7 @@ export async function pageHome(app) {
 
   app.innerHTML = `
   <section class="hero wrap">
+    <div class="host-badge" data-hero><img src="./school-logo.webp" alt="" width="44" height="44" /><span>${esc(ev.host)}<small>ขอเชิญร่วมผจญภัยในป่าแห่งการเรียนรู้</small></span></div>
     <img class="logo" src="./logo.svg" alt="ตราสัญลักษณ์ Jungle Fun" />
     <div class="eyebrow" data-hero>${esc(ev.subtitle)} · ${esc(ev.host)}</div>
     <h1 data-hero>${esc(ev.name)}</h1>

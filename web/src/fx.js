@@ -40,13 +40,20 @@ export function startFireflies() {
   requestAnimationFrame(tick);
 }
 
-/** ใบไม้ฉากหลังขยับตาม scroll */
+/** ฉากป่าขยับตาม scroll (ชั้นหลังช้า เถาวัลย์มุมบนเร็ว) */
 export function startParallax() {
   if (reduce) return;
-  const ls = [...document.querySelectorAll('.jungle-bg .leaves')];
+  const back = document.querySelector('.scene-back');
+  const tops = [...document.querySelectorAll('.corner.tl, .corner.tr')];
+  let raf = 0;
   addEventListener('scroll', () => {
-    const y = scrollY;
-    ls.forEach((l, i) => { l.style.translate = `0 ${y * (i + 1) * -0.06}px`; });
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const y = Math.min(scrollY, 1200);
+      if (back) back.style.translate = `0 ${y * -0.025}px`;
+      tops.forEach(t => { t.style.translate = `0 ${y * -0.12}px`; });
+    });
   }, { passive: true });
 }
 

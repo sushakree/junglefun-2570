@@ -12,30 +12,12 @@
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;600;700&family=Noto+Serif+Thai:wght@500;700;800&display=swap" rel="stylesheet" />
 </head>
 <body>
-  <div class="jungle-bg" aria-hidden="true">
-    <svg class="leaves l1" viewBox="0 0 400 400"><use href="#leafset" /></svg>
-    <svg class="leaves l2" viewBox="0 0 400 400"><use href="#leafset" /></svg>
-    <svg class="leaves l3" viewBox="0 0 400 400"><use href="#leafset" /></svg>
-    <div class="fog"></div>
-  </div>
+  <div class="jungle-bg" id="jungleBg" aria-hidden="true"></div>
   <canvas id="fireflies" aria-hidden="true"></canvas>
-
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <defs>
-      <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2A6A4F"/><stop offset="1" stop-color="#0E2A1E"/></linearGradient>
-      <g id="leafset" fill="url(#lg)" stroke="rgba(201,164,92,.35)" stroke-width="1.2">
-        <path d="M200 380 C 90 320 40 190 120 60 C 170 120 230 200 200 380 Z"/>
-        <path d="M120 60 Q 160 220 200 380" fill="none"/>
-        <path d="M210 370 C 260 260 330 200 390 190 C 380 280 300 360 210 370 Z"/>
-        <path d="M390 190 Q 300 290 210 370" fill="none"/>
-        <path d="M190 360 C 120 300 20 290 -10 330 C 60 390 150 390 190 360 Z"/>
-      </g>
-    </defs>
-  </svg>
 
   <header class="nav">
     <div class="wrap">
-      <a class="brand" href="#/"><img src="./logo.svg" alt="" /><span>Jungle Fun<small>เปิดบ้านวิชาการ ๒๕๗๐</small></span></a>
+      <a class="brand" href="#/"><img class="school" src="./school-logo.webp" alt="ตราโรงเรียนบ่อสุพรรณวิทยา" /><img src="./logo.svg" alt="" /><span>Jungle Fun<small>เปิดบ้านวิชาการ ๒๕๗๐</small></span></a>
       <button class="menu-btn" id="menuBtn" aria-label="เมนู" aria-expanded="false">☰</button>
       <nav class="nav-links" id="navLinks">
         <a href="#/" data-nav="home">หน้าแรก</a>
@@ -52,7 +34,7 @@
 
   <footer>
     <div class="wrap">
-      <div>งานเปิดบ้านวิชาการ · โรงเรียนบ่อสุพรรณวิทยา</div>
+      <div class="foot-host"><img src="./school-logo.webp" alt="ตราโรงเรียนบ่อสุพรรณวิทยา" width="64" height="64" /><div><b>โรงเรียนบ่อสุพรรณวิทยา</b><br />งานเปิดบ้านวิชาการ · Jungle Fun</div></div>
       <div id="footContact"></div>
       <div class="small" style="margin-top:6px"><a href="#/login" style="color:var(--muted)">สำหรับเจ้าหน้าที่</a></div>
     </div>

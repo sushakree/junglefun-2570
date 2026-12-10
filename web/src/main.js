@@ -2,6 +2,7 @@ import './style.css';
 import { $, $$, esc } from './util.js';
 import { getPublic } from './api.js';
 import { startFireflies, startParallax, revealPage } from './fx.js';
+import { mountJungle } from './scene.js';
 import { pageHome, pageCompetitions, pageComp, pageDashboard, pageResults } from './pages/public.js';
 import { pageRegister, pageManage } from './pages/register.js';
 import { pageLogin, pageStaff } from './pages/staff.js';
@@ -51,6 +52,7 @@ $('#menuBtn').onclick = () => {
 };
 
 addEventListener('hashchange', router);
+mountJungle(document.getElementById('jungleBg'));
 startFireflies();
 startParallax();
 router();
