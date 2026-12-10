@@ -1,6 +1,6 @@
 import { getPublic } from '../api.js';
 import { esc, thDate, num, regState, medalHtml } from '../util.js';
-import { heroIntro, animateBars } from '../fx.js';
+import { animateBars } from '../fx.js';
 
 function compCard(c, st) {
   const fill = c.max_teams_total ? `<span class="chip ${c.stats.remaining ? '' : 'bad'}">${c.stats.remaining ? 'เหลือ ' + c.stats.remaining + ' ที่' : 'เต็มแล้ว'}</span>` : '';
@@ -70,7 +70,6 @@ export async function pageHome(app) {
     </div>
   </section>`;
 
-  heroIntro(app);
   const cd = app.querySelector('#cd');
   const tick = () => {
     let s = Math.max(0, Math.floor((new Date(target).getTime() - Date.now()) / 1000));

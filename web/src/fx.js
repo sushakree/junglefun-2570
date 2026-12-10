@@ -1,5 +1,3 @@
-import { gsap } from 'gsap';
-
 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** หิ่งห้อยลอยบน canvas */
@@ -52,21 +50,21 @@ export function startParallax() {
   }, { passive: true });
 }
 
-/** เอฟเฟกต์ตอนเปลี่ยนหน้า: ไล่แสดงองค์ประกอบที่มี data-reveal */
+/**
+ * เอฟเฟกต์ตอนเปลี่ยนหน้า (CSS animation — ไม่พึ่ง requestAnimationFrame จึงไม่ค้างแม้เบราว์เซอร์ชะลอการวาด)
+ * ลบคลาสออกเมื่อเล่นจบ เพื่อให้การวาดซ้ำ (เช่น Dashboard รีเฟรช) ไม่กระพริบ
+ */
 export function revealPage(root) {
   if (reduce) return;
-  const items = root.querySelectorAll('[data-reveal]');
-  if (!items.length) return;
-  gsap.fromTo(items, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: .7, ease: 'power3.out', stagger: .06, clearProps: 'transform' });
-}
-
-export function heroIntro(root) {
-  if (reduce) return;
-  const tl = gsap.timeline();
-  tl.from(root.querySelector('.hero .logo'), { scale: .7, autoAlpha: 0, rotate: -8, duration: 1.1, ease: 'expo.out' })
-    .from(root.querySelectorAll('.hero [data-hero]'), { y: 18, autoAlpha: 0, duration: .8, stagger: .1, ease: 'power3.out' }, '-=.6');
+  root.querySelectorAll('[data-reveal]').forEach((el, i) => el.style.setProperty('--i', Math.min(i, 10)));
+  root.querySelectorAll('[data-hero]').forEach((el, i) => el.style.setProperty('--i', i));
+  root.classList.remove('anim');
+  void root.offsetWidth;
+  root.classList.add('anim');
+  clearTimeout(root._animT);
+  root._animT = setTimeout(() => root.classList.remove('anim'), 2200);
 }
 
 export function animateBars(root) {
-  requestAnimationFrame(() => root.querySelectorAll('.bar-fill[data-w]').forEach(b => { b.style.width = b.dataset.w + '%'; }));
+  setTimeout(() => root.querySelectorAll('.bar-fill[data-w]').forEach(b => { b.style.width = b.dataset.w + '%'; }), 30);
 }
