@@ -265,6 +265,8 @@ export async function pageStaff(app) {
       try {
         const r = await api('saveScores', { comp_id: comp.id, rows: rows.map(x => ({ team_id: x.id, scores: x.scores, rank_manual: x.rank_manual, medal_manual: x.medal_manual })) });
         d.teams = d.teams.filter(t => t.comp_id !== comp.id).concat(r.teams);
+        dirty = false;
+        body.querySelector('#hint').textContent = 'บันทึกแล้ว';
         toast('บันทึกคะแนนแล้ว');
         return true;
       } catch (err) { toast(err.message, 'err'); return false; } finally { busy(btn, false); }
@@ -272,6 +274,13 @@ export async function pageStaff(app) {
     body.querySelector('#save')?.addEventListener('click', async e => { if (await save(e.currentTarget)) draw(); });
     body.querySelector('#verify')?.addEventListener('click', async e => {
       const btn = e.currentTarget;
+      // ตรวจก่อนว่ากรอกครบทุกทีม (ไม่ต้องรอเซิร์ฟเวอร์ปฏิเสธ)
+      const res = computeResults(comp, read(), d.medal);
+      const missing = rowsEls.filter(tr => !res[tr.dataset.id]?.medal).map(tr => tr.querySelector('td b')?.textContent || tr.dataset.id);
+      if (missing.length) {
+        toast(`ยังไม่ได้กรอกผล ${missing.length} ทีม: ${missing.join(', ')} — กรอกคะแนนให้ครบ หรือเลือก "ไม่มาแข่ง"`, 'err');
+        return;
+      }
       if (!await confirmBox('ยืนยันผลการแข่งขัน', `ยืนยันผล "${comp.name}"? หลังยืนยันแล้วคะแนนจะถูกล็อก และผู้ดูแลระบบจะประกาศผลต่อไป`, 'ยืนยันผล')) return;
       if (dirty && !await save(btn)) return;
       busy(btn, true, 'กำลังยืนยัน…');
@@ -279,7 +288,7 @@ export async function pageStaff(app) {
         await api('verifyResults', { comp_id: comp.id, verified: true });
         d.teams.forEach(t => { if (t.comp_id === comp.id) t.verified = true; });
         toast('ยืนยันผลแล้ว'); draw();
-      } catch (err) { toast(err.message, 'err'); busy(btn, false); }
+      } catch (err) { toast(err.message, 'err'); draw(); }
     });
     body.querySelector('#unlock')?.addEventListener('click', async e => {
       if (!await confirmBox('ปลดล็อกผล', 'ปลดล็อกให้ครูแก้ไขคะแนน? ถ้าประกาศผลไปแล้วจะถูกยกเลิกการประกาศชั่วคราว', 'ปลดล็อก', true)) return;

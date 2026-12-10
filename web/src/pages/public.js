@@ -180,7 +180,8 @@ export async function pageDashboard(app) {
       </div>
       <div class="card" style="margin-top:20px" data-reveal><h3 class="gold">จำนวนการสมัครรายวัน</h3>
         ${d.stats.by_day.length ? `<div class="spark">${d.stats.by_day.map(x => `<i style="height:${Math.max(4, x.teams / maxDay * 100)}%" title="${esc(thDate(x.date))}: ${x.teams}"></i>`).join('')}</div>
-        <div class="small muted" style="display:flex;justify-content:space-between"><span>${esc(thDate(d.stats.by_day[0].date, { dateStyle: 'medium' }))}</span><span>${esc(thDate(d.stats.by_day.at(-1).date, { dateStyle: 'medium' }))}</span></div>` : '<p class="muted">ยังไม่มีการสมัคร</p>'}
+        <div class="small muted" style="display:flex;justify-content:space-between"><span>${esc(thDate(d.stats.by_day[0].date, { dateStyle: 'medium' }))}</span>${d.stats.by_day.length > 1 ? `<span>${esc(thDate(d.stats.by_day.at(-1).date, { dateStyle: 'medium' }))}</span>` : ''}</div>
+        <p class="small muted" style="margin:6px 0 0">สูงสุด ${maxDay} ทีมต่อวัน · ชี้ที่แท่งเพื่อดูจำนวน</p>` : '<p class="muted">ยังไม่มีการสมัคร</p>'}
       </div>
     </section>`;
     animateBars(app);

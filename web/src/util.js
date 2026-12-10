@@ -20,7 +20,14 @@ export function toast(msg, type = '') {
   const el = document.createElement('div');
   el.className = 'toast ' + type;
   el.textContent = msg;
-  document.getElementById('toast').append(el);
+  // dialog ที่เปิดอยู่จะอยู่ชั้นบนสุด (top layer) ต้องวาง toast ไว้ใน dialog ไม่งั้นจะถูกบัง
+  const dlg = [...document.querySelectorAll('dialog[open]')].pop();
+  let host = document.getElementById('toast');
+  if (dlg) {
+    host = dlg.querySelector(':scope > .toast-host');
+    if (!host) { host = document.createElement('div'); host.className = 'toast-host'; dlg.append(host); }
+  }
+  host.append(el);
   setTimeout(() => el.remove(), type === 'err' ? 6000 : 3500);
 }
 
