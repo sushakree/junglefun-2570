@@ -179,76 +179,71 @@ export async function renderCert(c, ev, scale = 0.75) {
   const cx = W / 2;
   ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
   if (logo) {
+    const ly = 268, lr = 128;
     shadow(ctx, 22, 'rgba(110,82,26,.35)', 4);
     ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath(); ctx.arc(cx, 232, 112, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, ly, lr, 0, Math.PI * 2); ctx.fill();
     noShadow(ctx);
-    ctx.save(); ctx.beginPath(); ctx.arc(cx, 232, 104, 0, Math.PI * 2); ctx.clip();
-    ctx.drawImage(logo, cx - 104, 128, 208, 208); ctx.restore();
-    ctx.strokeStyle = goldGrad(ctx, cx - 120, cx + 120); ctx.lineWidth = 8;
-    ctx.beginPath(); ctx.arc(cx, 232, 114, 0, Math.PI * 2); ctx.stroke();
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, ly, lr - 8, 0, Math.PI * 2); ctx.clip();
+    ctx.drawImage(logo, cx - lr + 8, ly - lr + 8, (lr - 8) * 2, (lr - 8) * 2); ctx.restore();
+    ctx.strokeStyle = goldGrad(ctx, cx - lr, cx + lr); ctx.lineWidth = 9;
+    ctx.beginPath(); ctx.arc(cx, ly, lr + 2, 0, Math.PI * 2); ctx.stroke();
   }
   ctx.fillStyle = L.em;
-  ctx.font = `600 48px ${SANS}`;
-  ctx.fillText(ev.host || 'โรงเรียนบ่อสุพรรณวิทยา', cx, 414);
-
-  shadow(ctx, 6, 'rgba(110,82,26,.35)', 3);
-  ctx.fillStyle = goldGrad(ctx, cx - 420, cx + 420);
-  ctx.font = `700 150px ${SANS}`;
-  ctx.fillText('เกียรติบัตร', cx, 584);
-  noShadow(ctx);
+  ctx.font = `600 56px ${SANS}`;
+  ctx.fillText(ev.host || 'โรงเรียนบ่อสุพรรณวิทยา', cx, 476);
   if (divider) {
-    const dw = 800, dh = divider.height * dw / divider.width;
-    ctx.drawImage(divider, cx - dw / 2, 638 - dh / 2, dw, dh);
+    const dw = 760, dh = divider.height * dw / divider.width;
+    ctx.drawImage(divider, cx - dw / 2, 552 - dh / 2, dw, dh);
   }
 
   // 5) เนื้อความ
   const Lx = certLines(c);
   ctx.fillStyle = L.muted;
   ctx.font = `400 46px ${SANS}`;
-  ctx.fillText('ขอมอบเกียรติบัตรฉบับนี้ไว้เพื่อแสดงว่า', cx, 752);
+  ctx.fillText('ขอมอบเกียรติบัตรฉบับนี้ไว้เพื่อแสดงว่า', cx, 668);
 
   ctx.fillStyle = L.em;
-  fitText(ctx, certName(c), cx, 858, 104, 1600, SANS, 700);
+  fitText(ctx, certName(c), cx, 790, 108, 1600, SANS, 700);
 
   ctx.fillStyle = L.ink;
-  fitText(ctx, Lx.school, cx, 948, 52, 1600, SANS, 400);
+  fitText(ctx, Lx.school, cx, 884, 52, 1600, SANS, 400);
 
   ctx.fillStyle = goldGrad(ctx, cx - 700, cx + 700);
-  fitText(ctx, Lx.main, cx, 1052, 68, 1500, SANS, 700);
+  fitText(ctx, Lx.main, cx, 994, 70, 1500, SANS, 700);
 
   ctx.fillStyle = L.ink;
-  fitText(ctx, Lx.comp + ' ระดับชั้นประถมศึกษา', cx, 1136, 50, 1500, SANS, 400);
+  fitText(ctx, Lx.comp + ' ระดับชั้นประถมศึกษา', cx, 1080, 50, 1500, SANS, 400);
   ctx.fillStyle = L.muted;
-  fitText(ctx, `ในกิจกรรม “${ev.name}” ${ev.subtitle || ''} ${ev.host || ''}`.replace(/\s+/g, ' '), cx, 1206, 40, 1480, SANS, 400);
-  fitText(ctx, 'ขอให้มีความสุข ความเจริญ และประสบความสำเร็จยิ่งขึ้นไป', cx, 1262, 40, 1400, SANS, 400);
+  fitText(ctx, `ในกิจกรรม “${ev.name}” ${ev.subtitle || ''} ${ev.host || ''}`.replace(/\s+/g, ' '), cx, 1154, 40, 1480, SANS, 400);
+  fitText(ctx, 'ขอให้มีความสุข ความเจริญ และประสบความสำเร็จยิ่งขึ้นไป', cx, 1210, 40, 1400, SANS, 400);
   ctx.fillStyle = L.ink;
   ctx.font = `400 42px ${SANS}`;
-  ctx.fillText('ให้ไว้ ณ วันที่ ' + thaiFormalDate(ev.date), cx, 1330);
+  ctx.fillText('ให้ไว้ ณ วันที่ ' + thaiFormalDate(ev.date), cx, 1278);
 
   // 6) ลายเซ็น
   if (sigRaw) {
     const sig = tintSignature(sigRaw, L.sig);
     const h = 128, w = Math.min(500, sig.width * h / sig.height);
-    ctx.drawImage(sig, cx - w / 2, 1360, w, h);
+    ctx.drawImage(sig, cx - w / 2, 1302, w, h);
   }
   ctx.fillStyle = L.ink;
   ctx.font = `400 42px ${SANS}`;
-  ctx.fillText(ev.signer_name ? `(${ev.signer_name})` : '(..................................................)', cx, 1534);
+  ctx.fillText(ev.signer_name ? `(${ev.signer_name})` : '(..................................................)', cx, 1478);
   ctx.fillStyle = L.muted;
-  fitText(ctx, ev.signer_title || '', cx, 1590, 40, 1000, SANS, 400);
+  fitText(ctx, ev.signer_title || '', cx, 1536, 40, 1000, SANS, 400);
 
   // 7) ตราประจำประเภท (ซ้ายล่าง) — ลอยเหนือแถบป่า
   if (emblem) {
     const eh = c.type === 'winner' ? 480 : 330, ew = Math.min(c.type === 'winner' ? 380 : 300, emblem.width * eh / emblem.height);
     const ehh = emblem.height * ew / emblem.width;
     shadow(ctx, 26, 'rgba(40,32,10,.4)', 10);
-    ctx.drawImage(emblem, 310 - ew / 2, 1240 - ehh / 2, ew, ehh);
+    ctx.drawImage(emblem, 310 - ew / 2, 1170 - ehh / 2, ew, ehh);
     noShadow(ctx);
   }
 
   // 8) QR + เลขที่ (ขวาล่าง) บนการ์ดครีมขอบทอง
-  const qs = 220, qx = W - 330 - qs / 2, qy = 1110;
+  const qs = 220, qx = W - 330 - qs / 2, qy = 1050;
   shadow(ctx, 18, 'rgba(40,32,10,.25)', 6);
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(qx - 18, qy - 18, qs + 36, qs + 120);
