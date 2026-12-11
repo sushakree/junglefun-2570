@@ -5,8 +5,6 @@
 import qrcode from 'qrcode-generator';
 
 const W = 2480, H = 1754; // พิกัดออกแบบ (A4 แนวนอน 300 dpi × 0.71)
-const C = { bg: '#FBF7EC', em: '#1E4D3A', deep: '#0B1F17', gold: '#C9A45C', goldDk: '#8A6A1F', ink: '#2B2B2B', muted: '#5E5A50' };
-const MEDAL_COL = { 'ทอง': ['#F3D27A', '#B8892B'], 'เงิน': ['#E9ECEF', '#9AA3AD'], 'ทองแดง': ['#E7A77A', '#9C5B2E'] };
 const SANS = '"Noto Sans Thai", Tahoma, sans-serif';
 const SERIF = '"Noto Serif Thai", "Noto Sans Thai", serif';
 const TH_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
@@ -68,108 +66,66 @@ function loadFonts() {
   return fontsReady;
 }
 
-// ---------- วาด ----------
+// ---------- วาด (ธีมหรู มรกตเข้ม + ทอง · ภาพประกอบเป็นเลเยอร์จาก web/public/cert/) ----------
+const ART = {
+  bg: './cert/bg.jpg', corner: './cert/corner.webp', band: './cert/band.webp', divider: './cert/divider.webp',
+  'ทอง': './cert/medal-gold.webp', 'เงิน': './cert/medal-silver.webp', 'ทองแดง': './cert/medal-bronze.webp',
+  participant: './cert/emblem-join.webp', coach: './cert/emblem-coach.webp',
+};
+const L = { cream: '#EDE6D6', creamDim: '#C9BFA8', goldL: '#F3DFA2', gold: '#C9A45C', goldD: '#8C6A2F', deep: '#0B1F17' };
+
 function fitText(ctx, text, x, y, size, maxW, font, weight = 400) {
   let s = size;
   do { ctx.font = `${weight} ${s}px ${font}`; s -= 2; } while (ctx.measureText(text).width > maxW && s > 20);
   ctx.fillText(text, x, y);
 }
 
-function leaf(ctx, len, wid, fill, vein) {
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.bezierCurveTo(wid, -len * 0.25, wid * 0.9, -len * 0.8, 0, -len);
-  ctx.bezierCurveTo(-wid * 0.9, -len * 0.8, -wid, -len * 0.25, 0, 0);
-  ctx.fillStyle = fill;
-  ctx.fill();
-  ctx.strokeStyle = vein;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(0, -6);
-  ctx.quadraticCurveTo(wid * 0.1, -len * 0.5, 0, -len * 0.92);
-  ctx.stroke();
+function goldGrad(ctx, x0, x1) {
+  const g = ctx.createLinearGradient(x0, 0, x1, 0);
+  g.addColorStop(0, L.goldD); g.addColorStop(0.25, L.goldL); g.addColorStop(0.5, L.gold);
+  g.addColorStop(0.75, L.goldL); g.addColorStop(1, L.goldD);
+  return g;
 }
 
-/** กอใบไม้ที่มุม (sx, sy = ทิศของมุม) */
-function cornerFoliage(ctx, x, y, sx, sy) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(sx, sy);
-  const set = [
-    [20, 330, 70, '#1E4D3A'], [45, 290, 62, '#2F6B4F'], [70, 250, 58, '#1E4D3A'], [-5, 230, 50, '#3E7D5C'],
-    [95, 200, 48, '#2F6B4F'], [32, 180, 40, '#C9A45C'], [60, 150, 34, '#B8933F'],
-  ];
-  set.forEach(([deg, len, wid, col]) => {
-    ctx.save();
-    ctx.rotate((deg + 90) * Math.PI / 180); // ใบชี้ไปทางมุม deg (0 = ตามขอบบน, 90 = ตามขอบข้าง)
-    leaf(ctx, len, wid, col, col === '#C9A45C' || col === '#B8933F' ? 'rgba(255,255,255,.45)' : 'rgba(201,164,92,.55)');
-    ctx.restore();
-  });
-  ctx.restore();
+function shadow(ctx, blur = 18, color = 'rgba(0,0,0,.55)', dy = 6) {
+  ctx.shadowColor = color; ctx.shadowBlur = blur; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = dy;
+}
+const noShadow = ctx => { ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; };
+
+/** วาดภาพแบบ cover เต็มพื้นที่ */
+function cover(ctx, im, w, h) {
+  const k = Math.max(w / im.width, h / im.height);
+  const dw = im.width * k, dh = im.height * k;
+  ctx.drawImage(im, (w - dw) / 2, (h - dh) / 2, dw, dh);
 }
 
 function frame(ctx) {
-  ctx.fillStyle = C.bg;
-  ctx.fillRect(0, 0, W, H);
-  // ลายน้ำโทนอ่อน
-  const g = ctx.createRadialGradient(W / 2, H / 2, 200, W / 2, H / 2, W * 0.7);
-  g.addColorStop(0, 'rgba(255,255,255,0)');
-  g.addColorStop(1, 'rgba(201,164,92,0.16)');
+  const g = goldGrad(ctx, 0, W);
+  ctx.strokeStyle = g;
+  ctx.lineWidth = 7; ctx.strokeRect(64, 64, W - 128, H - 128);
+  ctx.lineWidth = 2; ctx.strokeRect(86, 86, W - 172, H - 172);
+  // มุมเพชร
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H);
-  // กรอบเขียว + ทอง
-  ctx.strokeStyle = C.em; ctx.lineWidth = 34;
-  ctx.strokeRect(46, 46, W - 92, H - 92);
-  ctx.strokeStyle = C.gold; ctx.lineWidth = 6;
-  ctx.strokeRect(86, 86, W - 172, H - 172);
-  ctx.lineWidth = 2;
-  ctx.strokeRect(100, 100, W - 200, H - 200);
-  cornerFoliage(ctx, 70, 70, 1, 1);
-  cornerFoliage(ctx, W - 70, 70, -1, 1);
-  cornerFoliage(ctx, 70, H - 70, 1, -1);
-  cornerFoliage(ctx, W - 70, H - 70, -1, -1);
-}
-
-function ornament(ctx, cx, y, half) {
-  ctx.strokeStyle = C.gold; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(cx - half, y); ctx.lineTo(cx - 26, y); ctx.moveTo(cx + 26, y); ctx.lineTo(cx + half, y); ctx.stroke();
-  ctx.fillStyle = C.gold;
-  ctx.beginPath(); ctx.moveTo(cx, y - 14); ctx.lineTo(cx + 14, y); ctx.lineTo(cx, y + 14); ctx.lineTo(cx - 14, y); ctx.closePath(); ctx.fill();
-}
-
-function rosette(ctx, cx, cy, r, medal) {
-  const [lt, dk] = MEDAL_COL[medal] || [C.gold, C.goldDk];
-  // ริบบิ้น
-  [[-1, C.em], [1, '#2F6B4F']].forEach(([s, col]) => {
-    ctx.fillStyle = col;
-    ctx.beginPath();
-    ctx.moveTo(cx + s * r * 0.15, cy + r * 0.5);
-    ctx.lineTo(cx + s * r * 0.75, cy + r * 1.9);
-    ctx.lineTo(cx + s * r * 0.45, cy + r * 1.7);
-    ctx.lineTo(cx + s * r * 0.3, cy + r * 2.0);
-    ctx.lineTo(cx - s * r * 0.25, cy + r * 0.6);
-    ctx.closePath(); ctx.fill();
+  [[64, 64], [W - 64, 64], [64, H - 64], [W - 64, H - 64]].forEach(([x, y]) => {
+    ctx.beginPath(); ctx.moveTo(x, y - 22); ctx.lineTo(x + 22, y); ctx.lineTo(x, y + 22); ctx.lineTo(x - 22, y); ctx.closePath(); ctx.fill();
   });
-  // หยัก
-  ctx.fillStyle = dk;
-  ctx.beginPath();
-  for (let i = 0; i < 48; i++) {
-    const a = i / 48 * Math.PI * 2, rr = i % 2 ? r : r * 1.1;
-    ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+}
+
+/** ลายเซ็น (หมึกเข้มบนพื้นใส/ขาว) → เปลี่ยนเป็นสีครีมทองให้เห็นบนพื้นเข้ม */
+function tintSignature(sig, color) {
+  const c = document.createElement('canvas');
+  c.width = sig.width; c.height = sig.height;
+  const x = c.getContext('2d');
+  x.drawImage(sig, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height);
+  const [r, g, b] = [parseInt(color.slice(1, 3), 16), parseInt(color.slice(3, 5), 16), parseInt(color.slice(5, 7), 16)];
+  for (let i = 0; i < d.data.length; i += 4) {
+    const lum = (d.data[i] * 0.299 + d.data[i + 1] * 0.587 + d.data[i + 2] * 0.114) / 255;
+    const a = (d.data[i + 3] / 255) * Math.max(0, Math.min(1, (0.85 - lum) / 0.6)); // พื้นขาว → โปร่งใส
+    d.data[i] = r; d.data[i + 1] = g; d.data[i + 2] = b; d.data[i + 3] = Math.round(a * 255);
   }
-  ctx.closePath(); ctx.fill();
-  const g = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.3, r * 0.1, cx, cy, r * 0.9);
-  g.addColorStop(0, '#fff'); g.addColorStop(0.35, lt); g.addColorStop(1, dk);
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.arc(cx, cy, r * 0.86, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.arc(cx, cy, r * 0.7, 0, Math.PI * 2); ctx.stroke();
-  ctx.fillStyle = medal === 'เงิน' ? '#3B434B' : '#4A2E0B';
-  ctx.textAlign = 'center';
-  ctx.font = `700 ${r * 0.3}px ${SANS}`;
-  ctx.fillText('เหรียญ', cx, cy - r * 0.02);
-  ctx.font = `700 ${r * 0.36}px ${SANS}`;
-  ctx.fillText(medal, cx, cy + r * 0.38);
+  x.putImageData(d, 0, 0);
+  return c;
 }
 
 function drawQr(ctx, text, x, y, size) {
@@ -177,9 +133,9 @@ function drawQr(ctx, text, x, y, size) {
   qr.addData(text);
   qr.make();
   const n = qr.getModuleCount(), q = 2, cell = size / (n + q * 2);
-  ctx.fillStyle = '#fff';
+  ctx.fillStyle = '#FBF7EC';
   ctx.fillRect(x, y, size, size);
-  ctx.fillStyle = C.deep;
+  ctx.fillStyle = L.deep;
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
     if (qr.isDark(r, c)) ctx.fillRect(Math.floor(x + (c + q) * cell), Math.floor(y + (r + q) * cell), Math.ceil(cell), Math.ceil(cell));
   }
@@ -188,83 +144,147 @@ function drawQr(ctx, text, x, y, size) {
 /** วาดเกียรติบัตรหนึ่งใบ คืน canvas (scale = สัดส่วนความละเอียด) */
 export async function renderCert(c, ev, scale = 0.75) {
   await loadFonts();
-  const [logo, sig] = await Promise.all([loadImg('./school-logo.webp'), loadImg(ev.signature)]);
+  const emblemKey = c.type === 'winner' ? c.medal : c.type === 'coach' ? 'coach' : 'participant';
+  const [bg, corner, band, divider, emblem, logo, sigRaw] = await Promise.all([
+    loadImg(ART.bg), loadImg(ART.corner), loadImg(ART.band), loadImg(ART.divider), loadImg(ART[emblemKey]),
+    loadImg('./school-logo.webp'), loadImg(ev.signature),
+  ]);
   const cv = document.createElement('canvas');
   cv.width = Math.round(W * scale); cv.height = Math.round(H * scale);
   const ctx = cv.getContext('2d');
   ctx.scale(scale, scale);
+  ctx.imageSmoothingQuality = 'high';
+
+  // 1) พื้น
+  ctx.fillStyle = L.deep; ctx.fillRect(0, 0, W, H);
+  if (bg) cover(ctx, bg, W, H);
+  // แสงนวลกลางภาพให้ตัวอักษรอ่านง่าย
+  const glow = ctx.createRadialGradient(W / 2, H * 0.52, 100, W / 2, H * 0.52, W * 0.55);
+  glow.addColorStop(0, 'rgba(30,77,58,.35)'); glow.addColorStop(1, 'rgba(11,31,23,0)');
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+
+  // 2) กรอบทอง
   frame(ctx);
-  const cx = W / 2;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'alphabetic';
 
-  if (logo) ctx.drawImage(logo, cx - 105, 140, 210, 210);
-  ctx.fillStyle = C.em;
-  ctx.font = `600 50px ${SANS}`;
-  ctx.fillText(ev.host || 'โรงเรียนบ่อสุพรรณวิทยา', cx, 412);
-
-  const tg = ctx.createLinearGradient(cx - 400, 0, cx + 400, 0);
-  tg.addColorStop(0, C.goldDk); tg.addColorStop(0.5, '#D9B865'); tg.addColorStop(1, C.goldDk);
-  ctx.fillStyle = tg;
-  ctx.font = `700 150px ${SERIF}`;
-  ctx.fillText('เกียรติบัตร', cx, 580);
-  ornament(ctx, cx, 628, 330);
-
-  const L = certLines(c);
-  ctx.fillStyle = C.ink;
-  ctx.font = `400 50px ${SANS}`;
-  ctx.fillText('ขอมอบเกียรติบัตรฉบับนี้ไว้เพื่อแสดงว่า', cx, 712);
-
-  ctx.fillStyle = C.em;
-  fitText(ctx, certName(c), cx, 850, 112, 1700, SERIF, 700);
-
-  ctx.fillStyle = C.ink;
-  fitText(ctx, L.school, cx, 942, 54, 1700, SANS, 400);
-
-  ctx.fillStyle = c.award ? C.goldDk : C.em;
-  fitText(ctx, L.main, cx, 1048, 70, 1760, SANS, 700);
-
-  ctx.fillStyle = C.ink;
-  fitText(ctx, L.comp + ' ระดับชั้นประถมศึกษา', cx, 1136, 52, 1760, SANS, 400);
-  ctx.fillStyle = C.muted;
-  fitText(ctx, `ในกิจกรรม “${ev.name}” ${ev.subtitle || ''} ${ev.host || ''}`.replace(/\s+/g, ' '), cx, 1212, 44, 1760, SANS, 400);
-  fitText(ctx, 'ขอให้มีความสุข ความเจริญ และประสบความสำเร็จยิ่งขึ้นไป', cx, 1274, 42, 1760, SANS, 400);
-  ctx.fillStyle = C.ink;
-  ctx.font = `400 44px ${SANS}`;
-  ctx.fillText('ให้ไว้ ณ วันที่ ' + thaiFormalDate(ev.date), cx, 1346);
-
-  // ลายเซ็น
-  if (sig) {
-    const h = 130, w = Math.min(520, sig.width * h / sig.height);
-    ctx.drawImage(sig, cx - w / 2, 1376, w, h);
+  // 3) ใบไม้มุมบน (ซ้าย + กลับด้านขวา) และแถบป่าด้านล่าง — มีเงาให้ดูลอยเป็นชั้น
+  shadow(ctx, 30, 'rgba(0,0,0,.6)', 10);
+  if (corner) {
+    const cw = 760, ch = corner.height * cw / corner.width;
+    ctx.drawImage(corner, 0, 0, cw, ch);
+    ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1); ctx.drawImage(corner, 0, 0, cw, ch); ctx.restore();
   }
-  ctx.fillStyle = C.ink;
-  ctx.font = `400 44px ${SANS}`;
-  ctx.fillText(ev.signer_name ? `(${ev.signer_name})` : '(..................................................)', cx, 1556);
-  fitText(ctx, ev.signer_title || '', cx, 1616, 44, 1100, SANS, 400);
+  if (band) {
+    // ย่อแถบป่าลง แล้ววางซ้าย/ขวาชิดมุม + ช่วงกลางทับรอยต่อ (ไม่ให้ต้นอ้อยสูงเกินครึ่งหน้า)
+    const k = 0.7, bw = band.width, bhh = band.height, dh = bhh * W / bw * k, y = H - dh + 8;
+    const seg = (s0, s1, dx) => ctx.drawImage(band, bw * s0, 0, bw * (s1 - s0), bhh, dx, y, W * (s1 - s0) * k, dh);
+    seg(0.25, 0.75, W / 2 - W * 0.25 * k);
+    seg(0, 0.5, 0);
+    seg(0.5, 1, W - W * 0.5 * k);
+  }
+  noShadow(ctx);
 
-  // เหรียญ (ผู้ได้รับรางวัลและครูของทีมที่ได้รางวัล)
-  if (c.medal) rosette(ctx, 330, 1350, 125, c.medal);
+  // 4) หัวเกียรติบัตร
+  const cx = W / 2;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  if (logo) {
+    shadow(ctx, 24, 'rgba(201,164,92,.45)', 0);
+    ctx.fillStyle = '#FBF7EC';
+    ctx.beginPath(); ctx.arc(cx, 232, 112, 0, Math.PI * 2); ctx.fill();
+    noShadow(ctx);
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, 232, 104, 0, Math.PI * 2); ctx.clip();
+    ctx.drawImage(logo, cx - 104, 128, 208, 208); ctx.restore();
+    ctx.strokeStyle = goldGrad(ctx, cx - 120, cx + 120); ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.arc(cx, 232, 114, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.fillStyle = L.cream;
+  ctx.font = `600 48px ${SANS}`;
+  ctx.fillText(ev.host || 'โรงเรียนบ่อสุพรรณวิทยา', cx, 414);
 
-  // QR + เลขที่
-  const qs = 230, qx = W - 230 - qs - 110, qy = H - 520; // หลบกอใบไม้มุมขวาล่าง
+  shadow(ctx, 20, 'rgba(0,0,0,.6)', 6);
+  ctx.fillStyle = goldGrad(ctx, cx - 420, cx + 420);
+  ctx.font = `700 158px ${SERIF}`;
+  ctx.fillText('เกียรติบัตร', cx, 584);
+  noShadow(ctx);
+  if (divider) {
+    const dw = 800, dh = divider.height * dw / divider.width;
+    ctx.drawImage(divider, cx - dw / 2, 638 - dh / 2, dw, dh);
+  }
+
+  // 5) เนื้อความ
+  const Lx = certLines(c);
+  ctx.fillStyle = L.creamDim;
+  ctx.font = `400 46px ${SANS}`;
+  ctx.fillText('ขอมอบเกียรติบัตรฉบับนี้ไว้เพื่อแสดงว่า', cx, 752);
+
+  shadow(ctx, 16, 'rgba(0,0,0,.6)', 4);
+  ctx.fillStyle = L.goldL;
+  fitText(ctx, certName(c), cx, 858, 112, 1600, SERIF, 700);
+  noShadow(ctx);
+
+  ctx.fillStyle = L.cream;
+  fitText(ctx, Lx.school, cx, 948, 52, 1600, SANS, 400);
+
+  shadow(ctx, 12, 'rgba(0,0,0,.5)', 3);
+  ctx.fillStyle = c.award ? goldGrad(ctx, cx - 700, cx + 700) : L.goldL;
+  fitText(ctx, Lx.main, cx, 1052, 68, 1500, SANS, 700);
+  noShadow(ctx);
+
+  ctx.fillStyle = L.cream;
+  fitText(ctx, Lx.comp + ' ระดับชั้นประถมศึกษา', cx, 1136, 50, 1500, SANS, 400);
+  ctx.fillStyle = L.creamDim;
+  fitText(ctx, `ในกิจกรรม “${ev.name}” ${ev.subtitle || ''} ${ev.host || ''}`.replace(/\s+/g, ' '), cx, 1206, 40, 1480, SANS, 400);
+  fitText(ctx, 'ขอให้มีความสุข ความเจริญ และประสบความสำเร็จยิ่งขึ้นไป', cx, 1262, 40, 1400, SANS, 400);
+  ctx.fillStyle = L.cream;
+  ctx.font = `400 42px ${SANS}`;
+  ctx.fillText('ให้ไว้ ณ วันที่ ' + thaiFormalDate(ev.date), cx, 1330);
+
+  // 6) ลายเซ็น
+  if (sigRaw) {
+    const sig = tintSignature(sigRaw, '#F3DFA2');
+    const h = 128, w = Math.min(500, sig.width * h / sig.height);
+    ctx.drawImage(sig, cx - w / 2, 1360, w, h);
+  }
+  ctx.fillStyle = L.cream;
+  ctx.font = `400 42px ${SANS}`;
+  ctx.fillText(ev.signer_name ? `(${ev.signer_name})` : '(..................................................)', cx, 1534);
+  ctx.fillStyle = L.creamDim;
+  fitText(ctx, ev.signer_title || '', cx, 1590, 40, 1000, SANS, 400);
+
+  // 7) ตราประจำประเภท (ซ้ายล่าง) — ลอยเหนือแถบป่า
+  if (emblem) {
+    const eh = c.type === 'winner' ? 480 : 330, ew = Math.min(c.type === 'winner' ? 380 : 300, emblem.width * eh / emblem.height);
+    const ehh = emblem.height * ew / emblem.width;
+    shadow(ctx, 34, 'rgba(0,0,0,.65)', 14);
+    ctx.drawImage(emblem, 310 - ew / 2, 1240 - ehh / 2, ew, ehh);
+    noShadow(ctx);
+  }
+
+  // 8) QR + เลขที่ (ขวาล่าง) บนการ์ดครีมขอบทอง
+  const qs = 220, qx = W - 330 - qs / 2, qy = 1110;
+  shadow(ctx, 28, 'rgba(0,0,0,.6)', 10);
+  ctx.fillStyle = '#FBF7EC';
+  ctx.fillRect(qx - 18, qy - 18, qs + 36, qs + 120);
+  noShadow(ctx);
+  ctx.strokeStyle = goldGrad(ctx, qx - 18, qx + qs + 18); ctx.lineWidth = 5;
+  ctx.strokeRect(qx - 18, qy - 18, qs + 36, qs + 120);
   if (c.no && c.code) {
     drawQr(ctx, verifyUrl(c), qx, qy, qs);
-    ctx.fillStyle = C.muted;
-    ctx.font = `400 26px ${SANS}`;
+    ctx.fillStyle = '#4A4436';
+    ctx.font = `400 24px ${SANS}`;
     ctx.fillText('สแกนเพื่อตรวจสอบ', qx + qs / 2, qy + qs + 34);
-    ctx.font = `600 30px ${SANS}`;
-    ctx.fillText('เลขที่ ' + c.no, qx + qs / 2, qy + qs + 72);
+    ctx.fillStyle = L.deep;
+    ctx.font = `700 28px ${SANS}`;
+    ctx.fillText('เลขที่ ' + c.no, qx + qs / 2, qy + qs + 74);
   } else {
-    ctx.fillStyle = 'rgba(138,106,31,.5)';
-    ctx.font = `600 40px ${SANS}`;
-    ctx.fillText('ตัวอย่าง', qx + qs / 2, qy + qs / 2);
+    ctx.fillStyle = L.goldD;
+    ctx.font = `700 40px ${SANS}`;
+    ctx.fillText('ตัวอย่าง', qx + qs / 2, qy + qs / 2 + 40);
   }
   return cv;
 }
 
 // ---------- PDF ----------
-const toJpeg = cv => new Promise(r => cv.toBlob(b => b.arrayBuffer().then(a => r(new Uint8Array(a))), 'image/jpeg', 0.9));
+const toJpeg = cv => new Promise(r => cv.toBlob(b => b.arrayBuffer().then(a => r(new Uint8Array(a))), 'image/jpeg', 0.8));
 
 /** รวมภาพ JPEG เป็น PDF หน้า A4 แนวนอนหน้าละใบ */
 function buildPdf(pages) {
