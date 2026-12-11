@@ -6,7 +6,6 @@ import qrcode from 'qrcode-generator';
 
 const W = 2480, H = 1754; // พิกัดออกแบบ (A4 แนวนอน 300 dpi × 0.71)
 const SANS = '"Noto Sans Thai", Tahoma, sans-serif';
-const SERIF = '"Noto Serif Thai", "Noto Sans Thai", serif';
 const TH_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
 
 export const CERT_TYPE_LABEL = { winner: 'ผู้ได้รับรางวัล', participant: 'ผู้เข้าร่วมการแข่งขัน', coach: 'ครูผู้ฝึกสอน' };
@@ -51,14 +50,7 @@ function loadImg(src) {
 let fontsReady = null;
 function loadFonts() {
   if (!fontsReady) {
-    if (!document.querySelector('link[data-cert-font]')) {
-      const l = document.createElement('link');
-      l.rel = 'stylesheet';
-      l.dataset.certFont = '1';
-      l.href = 'https://fonts.googleapis.com/css2?family=Noto+Serif+Thai:wght@500;700&display=swap';
-      document.head.append(l);
-    }
-    const want = ['400 40px "Noto Sans Thai"', '600 40px "Noto Sans Thai"', '700 40px "Noto Sans Thai"', '500 40px "Noto Serif Thai"', '700 40px "Noto Serif Thai"'];
+    const want = ['400 40px "Noto Sans Thai"', '600 40px "Noto Sans Thai"', '700 40px "Noto Sans Thai"'];
     fontsReady = new Promise(r => setTimeout(r, 60))
       .then(() => Promise.all(want.map(f => document.fonts.load(f, 'เกียรติบัตร').catch(() => null))))
       .then(() => document.fonts.ready);
@@ -66,13 +58,13 @@ function loadFonts() {
   return fontsReady;
 }
 
-// ---------- วาด (ธีมหรู มรกตเข้ม + ทอง · ภาพประกอบเป็นเลเยอร์จาก web/public/cert/) ----------
+// ---------- วาด (ธีมหรู พื้นครีม + มรกต + ทอง · ภาพประกอบเป็นเลเยอร์จาก web/public/cert/) ----------
 const ART = {
   bg: './cert/bg.jpg', corner: './cert/corner.webp', band: './cert/band.webp', divider: './cert/divider.webp',
   'ทอง': './cert/medal-gold.webp', 'เงิน': './cert/medal-silver.webp', 'ทองแดง': './cert/medal-bronze.webp',
   participant: './cert/emblem-join.webp', coach: './cert/emblem-coach.webp',
 };
-const L = { cream: '#EDE6D6', creamDim: '#C9BFA8', goldL: '#F3DFA2', gold: '#C9A45C', goldD: '#8C6A2F', deep: '#0B1F17' };
+const L = { paper: '#FBF7EC', em: '#173F2F', ink: '#2E2A22', muted: '#5E5646', goldL: '#C9A04A', gold: '#9A7428', goldD: '#664A14', deep: '#0B1F17', sig: '#1B2A4A' };
 
 function fitText(ctx, text, x, y, size, maxW, font, weight = 400) {
   let s = size;
@@ -111,7 +103,7 @@ function frame(ctx) {
   });
 }
 
-/** ลายเซ็น (หมึกเข้มบนพื้นใส/ขาว) → เปลี่ยนเป็นสีครีมทองให้เห็นบนพื้นเข้ม */
+/** ลายเซ็น (หมึกเข้มบนพื้นใส/ขาว) → ทำพื้นขาวให้โปร่งใส แล้วลงสีหมึกน้ำเงินดำ */
 function tintSignature(sig, color) {
   const c = document.createElement('canvas');
   c.width = sig.width; c.height = sig.height;
@@ -133,7 +125,7 @@ function drawQr(ctx, text, x, y, size) {
   qr.addData(text);
   qr.make();
   const n = qr.getModuleCount(), q = 2, cell = size / (n + q * 2);
-  ctx.fillStyle = '#FBF7EC';
+  ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(x, y, size, size);
   ctx.fillStyle = L.deep;
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
@@ -156,18 +148,18 @@ export async function renderCert(c, ev, scale = 0.75) {
   ctx.imageSmoothingQuality = 'high';
 
   // 1) พื้น
-  ctx.fillStyle = L.deep; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = L.paper; ctx.fillRect(0, 0, W, H);
   if (bg) cover(ctx, bg, W, H);
   // แสงนวลกลางภาพให้ตัวอักษรอ่านง่าย
-  const glow = ctx.createRadialGradient(W / 2, H * 0.52, 100, W / 2, H * 0.52, W * 0.55);
-  glow.addColorStop(0, 'rgba(30,77,58,.35)'); glow.addColorStop(1, 'rgba(11,31,23,0)');
+  const glow = ctx.createRadialGradient(W / 2, H * 0.52, 100, W / 2, H * 0.52, W * 0.5);
+  glow.addColorStop(0, 'rgba(255,253,246,.55)'); glow.addColorStop(1, 'rgba(255,253,246,0)');
   ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
 
   // 2) กรอบทอง
   frame(ctx);
 
   // 3) ใบไม้มุมบน (ซ้าย + กลับด้านขวา) และแถบป่าด้านล่าง — มีเงาให้ดูลอยเป็นชั้น
-  shadow(ctx, 30, 'rgba(0,0,0,.6)', 10);
+  shadow(ctx, 26, 'rgba(40,32,10,.35)', 8);
   if (corner) {
     const cw = 760, ch = corner.height * cw / corner.width;
     ctx.drawImage(corner, 0, 0, cw, ch);
@@ -187,8 +179,8 @@ export async function renderCert(c, ev, scale = 0.75) {
   const cx = W / 2;
   ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
   if (logo) {
-    shadow(ctx, 24, 'rgba(201,164,92,.45)', 0);
-    ctx.fillStyle = '#FBF7EC';
+    shadow(ctx, 22, 'rgba(110,82,26,.35)', 4);
+    ctx.fillStyle = '#FFFFFF';
     ctx.beginPath(); ctx.arc(cx, 232, 112, 0, Math.PI * 2); ctx.fill();
     noShadow(ctx);
     ctx.save(); ctx.beginPath(); ctx.arc(cx, 232, 104, 0, Math.PI * 2); ctx.clip();
@@ -196,13 +188,13 @@ export async function renderCert(c, ev, scale = 0.75) {
     ctx.strokeStyle = goldGrad(ctx, cx - 120, cx + 120); ctx.lineWidth = 8;
     ctx.beginPath(); ctx.arc(cx, 232, 114, 0, Math.PI * 2); ctx.stroke();
   }
-  ctx.fillStyle = L.cream;
+  ctx.fillStyle = L.em;
   ctx.font = `600 48px ${SANS}`;
   ctx.fillText(ev.host || 'โรงเรียนบ่อสุพรรณวิทยา', cx, 414);
 
-  shadow(ctx, 20, 'rgba(0,0,0,.6)', 6);
+  shadow(ctx, 6, 'rgba(110,82,26,.35)', 3);
   ctx.fillStyle = goldGrad(ctx, cx - 420, cx + 420);
-  ctx.font = `700 158px ${SERIF}`;
+  ctx.font = `700 150px ${SANS}`;
   ctx.fillText('เกียรติบัตร', cx, 584);
   noShadow(ctx);
   if (divider) {
@@ -212,57 +204,53 @@ export async function renderCert(c, ev, scale = 0.75) {
 
   // 5) เนื้อความ
   const Lx = certLines(c);
-  ctx.fillStyle = L.creamDim;
+  ctx.fillStyle = L.muted;
   ctx.font = `400 46px ${SANS}`;
   ctx.fillText('ขอมอบเกียรติบัตรฉบับนี้ไว้เพื่อแสดงว่า', cx, 752);
 
-  shadow(ctx, 16, 'rgba(0,0,0,.6)', 4);
-  ctx.fillStyle = L.goldL;
-  fitText(ctx, certName(c), cx, 858, 112, 1600, SERIF, 700);
-  noShadow(ctx);
+  ctx.fillStyle = L.em;
+  fitText(ctx, certName(c), cx, 858, 104, 1600, SANS, 700);
 
-  ctx.fillStyle = L.cream;
+  ctx.fillStyle = L.ink;
   fitText(ctx, Lx.school, cx, 948, 52, 1600, SANS, 400);
 
-  shadow(ctx, 12, 'rgba(0,0,0,.5)', 3);
-  ctx.fillStyle = c.award ? goldGrad(ctx, cx - 700, cx + 700) : L.goldL;
+  ctx.fillStyle = goldGrad(ctx, cx - 700, cx + 700);
   fitText(ctx, Lx.main, cx, 1052, 68, 1500, SANS, 700);
-  noShadow(ctx);
 
-  ctx.fillStyle = L.cream;
+  ctx.fillStyle = L.ink;
   fitText(ctx, Lx.comp + ' ระดับชั้นประถมศึกษา', cx, 1136, 50, 1500, SANS, 400);
-  ctx.fillStyle = L.creamDim;
+  ctx.fillStyle = L.muted;
   fitText(ctx, `ในกิจกรรม “${ev.name}” ${ev.subtitle || ''} ${ev.host || ''}`.replace(/\s+/g, ' '), cx, 1206, 40, 1480, SANS, 400);
   fitText(ctx, 'ขอให้มีความสุข ความเจริญ และประสบความสำเร็จยิ่งขึ้นไป', cx, 1262, 40, 1400, SANS, 400);
-  ctx.fillStyle = L.cream;
+  ctx.fillStyle = L.ink;
   ctx.font = `400 42px ${SANS}`;
   ctx.fillText('ให้ไว้ ณ วันที่ ' + thaiFormalDate(ev.date), cx, 1330);
 
   // 6) ลายเซ็น
   if (sigRaw) {
-    const sig = tintSignature(sigRaw, '#F3DFA2');
+    const sig = tintSignature(sigRaw, L.sig);
     const h = 128, w = Math.min(500, sig.width * h / sig.height);
     ctx.drawImage(sig, cx - w / 2, 1360, w, h);
   }
-  ctx.fillStyle = L.cream;
+  ctx.fillStyle = L.ink;
   ctx.font = `400 42px ${SANS}`;
   ctx.fillText(ev.signer_name ? `(${ev.signer_name})` : '(..................................................)', cx, 1534);
-  ctx.fillStyle = L.creamDim;
+  ctx.fillStyle = L.muted;
   fitText(ctx, ev.signer_title || '', cx, 1590, 40, 1000, SANS, 400);
 
   // 7) ตราประจำประเภท (ซ้ายล่าง) — ลอยเหนือแถบป่า
   if (emblem) {
     const eh = c.type === 'winner' ? 480 : 330, ew = Math.min(c.type === 'winner' ? 380 : 300, emblem.width * eh / emblem.height);
     const ehh = emblem.height * ew / emblem.width;
-    shadow(ctx, 34, 'rgba(0,0,0,.65)', 14);
+    shadow(ctx, 26, 'rgba(40,32,10,.4)', 10);
     ctx.drawImage(emblem, 310 - ew / 2, 1240 - ehh / 2, ew, ehh);
     noShadow(ctx);
   }
 
   // 8) QR + เลขที่ (ขวาล่าง) บนการ์ดครีมขอบทอง
   const qs = 220, qx = W - 330 - qs / 2, qy = 1110;
-  shadow(ctx, 28, 'rgba(0,0,0,.6)', 10);
-  ctx.fillStyle = '#FBF7EC';
+  shadow(ctx, 18, 'rgba(40,32,10,.25)', 6);
+  ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(qx - 18, qy - 18, qs + 36, qs + 120);
   noShadow(ctx);
   ctx.strokeStyle = goldGrad(ctx, qx - 18, qx + qs + 18); ctx.lineWidth = 5;
