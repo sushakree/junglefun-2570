@@ -66,7 +66,12 @@ export function regState(ev) {
 export function fullName(p) { return `${p.prefix || ''}${p.first_name || ''} ${p.last_name || ''}`.trim(); }
 
 export function downloadCsv(filename, rows) {
-  const csv = rows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  // เลขที่ขึ้นต้นด้วย 0 (เบอร์โทร) เขียนเป็น ="0812..." ไม่ให้ Excel ตัดเลข 0 หน้าออก
+  const cell = c => {
+    const s = String(c ?? '');
+    return /^0\d{5,}$/.test(s) ? `"=""${s}"""` : `"${s.replace(/"/g, '""')}"`;
+  };
+  const csv = rows.map(r => r.map(cell).join(',')).join('\r\n');
   const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
