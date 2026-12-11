@@ -13,7 +13,7 @@ const SCHEMA = {
   Schools: ['id', 'name', 'district', 'created_at'],
   Teams: ['id', 'comp_id', 'school_id', 'school_name', 'team_no', 'coord_name', 'coord_phone', 'edit_hash',
     'status', 'created_at', 'updated_at', 'total', 'rank', 'rank_manual', 'medal', 'verified', 'medal_manual', 'percent'],
-  Members: ['team_id', 'comp_id', 'role', 'prefix', 'first_name', 'last_name', 'grade', 'seq', 'cert_no', 'cert_file_id'],
+  Members: ['team_id', 'comp_id', 'role', 'prefix', 'first_name', 'last_name', 'grade', 'seq', 'cert_no', 'cert_file_id', 'cert_code'],
   Scores: ['team_id', 'comp_id', 'scores', 'total', 'updated_by', 'updated_at'],
   Users: ['username', 'display_name', 'role', 'comp_ids', 'salt', 'hash', 'active', 'updated_at'],
   Logs: ['time', 'user', 'action', 'detail'],
@@ -32,6 +32,10 @@ const CONFIG_DEFAULTS = [
   ['MEDAL_SILVER', '70', 'คะแนนขั้นต่ำเหรียญเงิน'],
   ['MEDAL_BRONZE', '60', 'คะแนนขั้นต่ำเหรียญทองแดง'],
   ['CONTACT', '', 'ช่องทางติดต่อผู้จัด (แสดงท้ายเว็บ)'],
+  ['CERT_SIGNER_NAME', '', 'ชื่อผู้ลงนามในเกียรติบัตร'],
+  ['CERT_SIGNER_TITLE', 'ผู้อำนวยการโรงเรียนบ่อสุพรรณวิทยา', 'ตำแหน่งผู้ลงนาม'],
+  ['CERT_DATE', '', 'วันที่ในเกียรติบัตร (ว่าง = วันจัดงาน)'],
+  ['CERT_SIGNATURE', '', 'ภาพลายเซ็น (data URL PNG)'],
 ];
 
 const _db = {};

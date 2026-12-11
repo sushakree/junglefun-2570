@@ -1,10 +1,11 @@
 import { api, invalidatePublic } from '../api.js';
 import { esc, toast, busy, fullName, downloadCsv, thDate, modal, confirmBox, medalTally, ABSENT } from '../util.js';
 import { GRADES } from '../config.js';
-import { requireLogin, staffBar, bindStaffBar, teamsCsvRows, resultSheets } from './staff.js';
+import { requireLogin, staffBar, bindStaffBar, teamsCsvRows, resultSheets, openCertsDialog } from './staff.js';
 import { teamForm } from './register.js';
+import { renderCert, CERT_TYPE_LABEL } from '../cert.js';
 
-const TABS = [['teams', 'ทีมที่สมัคร'], ['comps', 'รายการแข่งขัน'], ['results', 'ผลการแข่งขัน'], ['schools', 'โรงเรียน'], ['users', 'ผู้ใช้'], ['settings', 'ตั้งค่างาน']];
+const TABS = [['teams', 'ทีมที่สมัคร'], ['comps', 'รายการแข่งขัน'], ['results', 'ผลการแข่งขัน'], ['certs', 'เกียรติบัตร'], ['schools', 'โรงเรียน'], ['users', 'ผู้ใช้'], ['settings', 'ตั้งค่างาน']];
 
 export async function pageAdmin(app) {
   const s = requireLogin(app, ['admin']);
@@ -29,7 +30,7 @@ export async function pageAdmin(app) {
       <div id="pane"></div></section>`;
     bindStaffBar(app);
     app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; sessionStorage.setItem('jf_tab', tab); draw(); });
-    ({ teams: paneTeams, comps: paneComps, results: paneResults, schools: paneSchools, users: paneUsers, settings: paneSettings })[tab](app.querySelector('#pane'));
+    ({ teams: paneTeams, comps: paneComps, results: paneResults, certs: paneCerts, schools: paneSchools, users: paneUsers, settings: paneSettings })[tab](app.querySelector('#pane'));
   }
 
   // ---------- ทีม ----------
@@ -209,6 +210,90 @@ export async function pageAdmin(app) {
     });
   }
 
+  // ---------- เกียรติบัตร ----------
+  function paneCerts(p) {
+    const c = d.config;
+    const sum = d.cert_summary || {};
+    const pub = c.CERT_PUBLIC === 'TRUE';
+    const rows = d.competitions.filter(x => x.results_published || sum[x.id]);
+    const pending = Object.values(sum).reduce((n, x) => n + x.pending, 0);
+    let sig = c.CERT_SIGNATURE || '';
+    p.innerHTML = `<div class="card" style="margin-bottom:16px"><div class="toolbar" style="justify-content:space-between;margin:0">
+        <div><b>ดาวน์โหลดเกียรติบัตรสาธารณะ:</b> ${pub ? '<span class="chip ok">เปิดอยู่</span>' : '<span class="chip">ปิดอยู่</span>'}
+          <div class="small muted">เปิดแล้วผู้ประสานงานโรงเรียนดาวน์โหลดได้ที่เมนู "เกียรติบัตร" (ยืนยันด้วยชื่อโรงเรียน + เบอร์โทร หรือรหัสทีม) · การสแกน QR ตรวจสอบใช้ได้ตลอด</div></div>
+        <div class="btn-row"><button class="btn ${pub ? 'ghost' : ''} sm" id="pub">${pub ? 'ปิดการดาวน์โหลด' : 'เปิดให้ดาวน์โหลด'}</button>
+          ${pending ? `<button class="btn sm" id="issue">ออกเลขที่ค้าง (${pending})</button>` : ''}</div></div></div>
+
+      <form class="card" id="sf" novalidate style="margin-bottom:16px"><h3 class="gold" style="margin-top:0">ผู้ลงนามและวันที่</h3>
+        <div class="row"><div class="field"><label>ชื่อผู้ลงนาม (ไม่ต้องใส่วงเล็บ)</label><input name="CERT_SIGNER_NAME" value="${esc(c.CERT_SIGNER_NAME || '')}" placeholder="เช่น นายสมชาย ใจดี"></div>
+          <div class="field"><label>ตำแหน่ง</label><input name="CERT_SIGNER_TITLE" value="${esc(c.CERT_SIGNER_TITLE || '')}"></div>
+          <div class="field"><label>วันที่ในเกียรติบัตร</label><input name="CERT_DATE" type="date" value="${esc(c.CERT_DATE || c.EVENT_DATE || '')}"></div></div>
+        <div class="field"><label>ลายเซ็น (ภาพ PNG พื้นใส หรือพื้นขาว)</label>
+          <div class="sig-box"><span id="sigPrev">${sig ? `<img src="${esc(sig)}" alt="ลายเซ็น">` : '<span class="muted small">ยังไม่มีลายเซ็น — จะเว้นที่ว่างไว้ให้เซ็นสด</span>'}</span>
+            <input type="file" id="sigFile" accept="image/png,image/jpeg,image/webp"><button type="button" class="btn subtle sm" id="sigDel" ${sig ? '' : 'style="display:none"'}>ลบลายเซ็น</button></div></div>
+        <div class="btn-row"><button class="btn">บันทึก</button><button type="button" class="btn subtle" id="sample">👁 ดูตัวอย่าง 3 แบบ</button></div>
+        <div id="samples"></div></form>
+
+      <div class="table-wrap"><table><thead><tr><th>รายการ</th><th>ผู้ได้รับรางวัล</th><th>เข้าร่วม</th><th>ครูผู้ฝึกสอน</th><th>รอออกเลข</th><th></th></tr></thead><tbody>
+      ${rows.map(x => { const s = sum[x.id] || { winner: 0, participant: 0, coach: 0, pending: 0 };
+    return `<tr><td><b>${esc(x.name)}</b>${x.results_published ? '' : '<div class="small muted">ยกเลิกประกาศผลแล้ว (เกียรติบัตรถูกระงับ)</div>'}</td><td>${s.winner}</td><td>${s.participant}</td><td>${s.coach}</td><td>${s.pending || ''}</td>
+        <td>${x.results_published ? `<button class="btn subtle sm" data-cert="${esc(x.id)}">🎓 ดู/ดาวน์โหลด</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="6" class="muted center">ยังไม่มีรายการที่ประกาศผล — เกียรติบัตรออกให้อัตโนมัติเมื่อกด "ประกาศผล"</td></tr>'}
+      </tbody></table></div>`;
+
+    p.querySelector('#pub').onclick = e => run(e.currentTarget, () => api('saveConfig', { CERT_PUBLIC: pub ? 'FALSE' : 'TRUE' }), pub ? 'ปิดการดาวน์โหลดแล้ว' : 'เปิดให้ดาวน์โหลดเกียรติบัตรแล้ว');
+    p.querySelector('#issue')?.addEventListener('click', e => run(e.currentTarget, () => api('issueCerts', {}), 'ออกเลขที่เกียรติบัตรแล้ว'));
+    p.querySelectorAll('[data-cert]').forEach(b => b.onclick = () => openCertsDialog(d.competitions.find(x => x.id === b.dataset.cert), b));
+
+    const f = p.querySelector('#sf');
+    const showSig = () => {
+      p.querySelector('#sigPrev').innerHTML = sig ? `<img src="${esc(sig)}" alt="ลายเซ็น">` : '<span class="muted small">ยังไม่มีลายเซ็น — จะเว้นที่ว่างไว้ให้เซ็นสด</span>';
+      p.querySelector('#sigDel').style.display = sig ? '' : 'none';
+    };
+    p.querySelector('#sigFile').onchange = async e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try { sig = await shrinkSignature(file); showSig(); toast('เลือกลายเซ็นแล้ว กด "บันทึก" เพื่อใช้งาน'); }
+      catch (err) { toast(err.message, 'err'); }
+    };
+    p.querySelector('#sigDel').onclick = () => { sig = ''; p.querySelector('#sigFile').value = ''; showSig(); };
+    const formEvent = () => ({
+      name: c.EVENT_NAME, subtitle: c.EVENT_SUBTITLE, host: c.HOST_SCHOOL, date: f.CERT_DATE.value || c.EVENT_DATE,
+      signer_name: f.CERT_SIGNER_NAME.value.trim(), signer_title: f.CERT_SIGNER_TITLE.value.trim(), signature: sig,
+    });
+    p.querySelector('#sample').onclick = async e => {
+      const btn = e.currentTarget;
+      busy(btn, true, 'กำลังวาด…');
+      try {
+        const comp = d.competitions[0]?.name || 'คณิตคิดเร็ว';
+        const base = { no: '', code: '', school: 'บ้านหนองกระดี่', comp };
+        const samples = [
+          { ...base, type: 'winner', prefix: 'เด็กหญิง', first_name: 'ใบเตย', last_name: 'รักเรียน', medal: 'ทอง', award: 'รางวัลเหรียญทอง ชนะเลิศ' },
+          { ...base, type: 'participant', prefix: 'เด็กชาย', first_name: 'ต้นกล้า', last_name: 'ใฝ่รู้', medal: '', award: '' },
+          { ...base, type: 'coach', prefix: 'นาง', first_name: 'มาลี', last_name: 'สอนดี', medal: 'เงิน', award: 'รางวัลเหรียญเงิน รองชนะเลิศอันดับ 1' },
+        ];
+        const ev = formEvent();
+        const box = p.querySelector('#samples');
+        box.className = 'cert-samples';
+        box.innerHTML = '';
+        for (const s of samples) {
+          const cv = await renderCert(s, ev, 0.4);
+          cv.className = 'cert-canvas';
+          const fig = document.createElement('figure');
+          fig.append(cv);
+          fig.insertAdjacentHTML('beforeend', `<figcaption>${esc(CERT_TYPE_LABEL[s.type])}</figcaption>`);
+          box.append(fig);
+        }
+      } catch (err) { console.error(err); toast('วาดตัวอย่างไม่สำเร็จ', 'err'); } finally { busy(btn, false); }
+    };
+    f.onsubmit = e => {
+      e.preventDefault();
+      run(e.submitter, () => api('saveConfig', {
+        CERT_SIGNER_NAME: f.CERT_SIGNER_NAME.value, CERT_SIGNER_TITLE: f.CERT_SIGNER_TITLE.value,
+        CERT_DATE: f.CERT_DATE.value, CERT_SIGNATURE: sig,
+      }), 'บันทึกการตั้งค่าเกียรติบัตรแล้ว');
+    };
+  }
+
   // ---------- โรงเรียน ----------
   function paneSchools(p) {
     const count = id => d.teams.filter(t => t.school_id === id && t.status !== 'cancelled').length;
@@ -295,4 +380,27 @@ export async function pageAdmin(app) {
   }
 
   draw();
+}
+
+/** ย่อภาพลายเซ็นให้กว้างไม่เกิน 600px แล้วแปลงเป็น PNG data URL (เก็บในชีตได้) */
+function shrinkSignature(file) {
+  return new Promise((resolve, reject) => {
+    if (file.size > 8e6) return reject(new Error('ไฟล์ใหญ่เกินไป (เกิน 8 MB)'));
+    const url = URL.createObjectURL(file);
+    const im = new Image();
+    im.onload = () => {
+      URL.revokeObjectURL(url);
+      for (const w of [600, 480, 360, 280]) {
+        const k = Math.min(1, w / im.width);
+        const cv = document.createElement('canvas');
+        cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k);
+        cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+        const out = cv.toDataURL('image/png');
+        if (out.length < 44000) return resolve(out);
+      }
+      reject(new Error('ภาพลายเซ็นละเอียดเกินไป กรุณาครอปให้เหลือเฉพาะลายเซ็น'));
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('อ่านไฟล์ภาพไม่ได้')); };
+    im.src = url;
+  });
 }

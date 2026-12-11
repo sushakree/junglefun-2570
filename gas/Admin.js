@@ -38,6 +38,7 @@ function adminData_(me) {
     teams: teamsWithMembers_(),
     schools: readAll_('Schools').map(s => ({ id: s.id, name: s.name, district: s.district })),
     users: readAll_('Users').map(u => ({ username: u.username, display_name: u.display_name, role: u.role, comp_ids: u.comp_ids, active: bool_(u.active) })),
+    cert_summary: certSummary_(),
   };
 }
 
@@ -174,8 +175,9 @@ function saveConfig_(me, d) {
   const allowed = CONFIG_DEFAULTS.map(r => r[0]);
   return withLock_(() => {
     Object.keys(d || {}).filter(k => allowed.indexOf(k) >= 0).forEach(k => {
-      const val = text_(d[k], 500);
+      const val = text_(d[k], k === 'CERT_SIGNATURE' ? 45000 : 500);
       if ((k === 'REG_OPEN' || k === 'REG_CLOSE') && isNaN(new Date(val).getTime())) throw userErr_('รูปแบบวันเวลาไม่ถูกต้อง: ' + k);
+      if (k === 'CERT_SIGNATURE' && val && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(val)) throw userErr_('ไฟล์ลายเซ็นไม่ถูกต้อง หรือใหญ่เกินไป');
       const cur = readAll_('Config').find(r => r.key === k);
       if (cur) update_('Config', cur._row, { value: val });
       else append_('Config', { key: k, value: val, note: (CONFIG_DEFAULTS.find(r => r[0] === k) || [])[2] || '' });

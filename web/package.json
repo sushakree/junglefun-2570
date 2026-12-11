@@ -13,6 +13,7 @@
     "vite": "^8.4.2"
   },
   "dependencies": {
-    "fflate": "^0.8.4"
+    "fflate": "^0.8.4",
+    "qrcode-generator": "^2.0.4"
   }
 }

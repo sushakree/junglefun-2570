@@ -236,9 +236,16 @@ function getMyTeam_(d) {
 }
 
 function replaceMembers_(teamId, compId, p) {
-  const rows = readAll_('Members').filter(m => m.team_id === teamId).map(m => m._row);
-  deleteRows_('Members', rows);
-  appendMany_('Members', membersRows_(teamId, compId, p));
+  const old = readAll_('Members').filter(m => m.team_id === teamId);
+  // คนเดิม (บทบาท+ชื่อเดิม) คงเลขเกียรติบัตรเดิมไว้ ไม่ให้ QR ที่พิมพ์ไปแล้วใช้ไม่ได้
+  const keep = {};
+  old.forEach(m => { if (m.cert_no) keep[m.role + ':' + normPerson_(m.first_name, m.last_name)] = m; });
+  const rows = membersRows_(teamId, compId, p).map(r => {
+    const k = keep[r.role + ':' + normPerson_(r.first_name, r.last_name)];
+    return k ? Object.assign(r, { cert_no: k.cert_no, cert_code: k.cert_code }) : r;
+  });
+  deleteRows_('Members', old.map(m => m._row));
+  appendMany_('Members', rows);
 }
 
 function updateMyTeam_(d) {

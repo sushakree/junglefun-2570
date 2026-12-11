@@ -152,9 +152,10 @@ function publishResults_(me, d) {
       if (on && (!ts.length || ts.some(t => !bool_(t.verified)))) throw userErr_(`"${c.name}" ยังไม่ได้ยืนยันผล`);
     });
     patchRows_('Competitions', comps.map(c => ({ row: c._row, obj: { results_published: on ? 'TRUE' : 'FALSE' } })));
-    log_(me.username, on ? 'publishResults' : 'unpublishResults', ids.join(','));
+    const issued = on ? issueCerts_(comps.map(c => c.id)) : 0; // ออกเลขเกียรติบัตรพร้อมประกาศผล
+    log_(me.username, on ? 'publishResults' : 'unpublishResults', ids.join(',') + (issued ? ' certs+' + issued : ''));
     clearPublicCache_();
-    return { ok: true };
+    return { ok: true, issued };
   });
 }
 

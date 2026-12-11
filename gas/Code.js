@@ -10,6 +10,8 @@ const ROUTES = {
   getMyTeam: d => getMyTeam_(d),
   updateMyTeam: d => updateMyTeam_(d),
   cancelMyTeam: d => cancelMyTeam_(d),
+  verifyCert: d => verifyCert_(d),
+  myCerts: d => myCerts_(d),
   // เจ้าหน้าที่
   login: d => login_(d),
   logout: (d, t) => logout_(t),
@@ -18,6 +20,8 @@ const ROUTES = {
   staffData: (d, t) => staffData_(auth_(t, ['admin', 'staff'])),
   saveScores: (d, t) => saveScores_(auth_(t, ['admin', 'staff']), d),
   verifyResults: (d, t) => verifyResults_(auth_(t, ['admin', 'staff']), d),
+  certData: (d, t) => certData_(auth_(t, ['admin', 'staff']), d),
+  issueCerts: (d, t) => issueCertsAdmin_(auth_(t, ['admin']), d),
   // ผู้ดูแลระบบ: ประกาศผล
   publishResults: (d, t) => publishResults_(auth_(t, ['admin']), d),
   // ผู้ดูแลระบบ

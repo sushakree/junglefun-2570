@@ -1,4 +1,6 @@
 import { api, session } from '../api.js';
+import { certTable } from './certs.js';
+import { safeName } from '../cert.js';
 import { esc, toast, busy, fullName, downloadCsv, thDate, modal, confirmBox, MEDALS, ABSENT, rankLabel, computeResults, medalHtml, medalTally, printDoc } from '../util.js';
 
 export async function pageLogin(app) {
@@ -125,6 +127,16 @@ function printScoreSheet(ev, comp, teams) {
     <div class="sign">${['กรรมการ', 'กรรมการ', 'ประธานกรรมการ'].map(r => `<div>ลงชื่อ ......................................................<br>(......................................................)<br>${r}</div>`).join('')}</div></div>`);
 }
 
+/** หน้าต่างรายการเกียรติบัตรของรายการแข่งขัน (ครู/admin) */
+export async function openCertsDialog(comp, btn) {
+  busy(btn, true, 'กำลังโหลด…');
+  try {
+    const r = await api('certData', { comp_id: comp.id });
+    const dlg = modal('เกียรติบัตร · ' + comp.name, '<div id="ct"></div>', { wide: true });
+    certTable(dlg.querySelector('#ct'), r.certs, r.event, `เกียรติบัตร_${safeName(comp.name)}.pdf`);
+  } catch (err) { toast(err.message, 'err'); } finally { busy(btn, false); }
+}
+
 export async function pageStaff(app) {
   const s = requireLogin(app, ['admin', 'staff']);
   if (!s) return;
@@ -173,7 +185,7 @@ export async function pageStaff(app) {
   function drawList(body, comp, teams) {
     body.innerHTML = `<div class="card">
       <div class="toolbar" style="justify-content:space-between"><h3 class="gold" style="margin:0">${esc(comp.name)} <span class="small muted">· ${teams.length} ${comp.max_members > 1 ? 'ทีม' : 'คน'} · ${teams.reduce((n, t) => n + t.students.length, 0)} นักเรียน</span></h3>
-        <div class="btn-row no-print"><button class="btn subtle sm" id="csv">ดาวน์โหลด CSV</button><button class="btn subtle sm" onclick="print()">พิมพ์รายชื่อ</button></div></div>
+        <div class="btn-row no-print">${comp.results_published ? '<button class="btn sm" id="certs">🎓 เกียรติบัตร</button>' : ''}<button class="btn subtle sm" id="csv">ดาวน์โหลด CSV</button><button class="btn subtle sm" onclick="print()">พิมพ์รายชื่อ</button></div></div>
       <div class="table-wrap"><table><thead><tr><th>#</th><th>รหัส</th><th>โรงเรียน</th><th>นักเรียน</th><th>ครูผู้ฝึกสอน</th><th>ผู้ประสานงาน</th></tr></thead><tbody>
       ${teams.map((t, i) => `<tr><td>${i + 1}</td><td>${esc(t.id)}</td><td>${esc(teamLabel(t))}</td>
         <td>${t.students.map(p => `${esc(fullName(p))} <span class="muted small">${esc(p.grade)}</span>`).join('<br>')}</td>
@@ -181,6 +193,7 @@ export async function pageStaff(app) {
         <td>${esc(t.coord_name)}<br><a href="tel:${esc(t.coord_phone)}">${esc(t.coord_phone)}</a></td></tr>`).join('') || '<tr><td colspan="6" class="muted center">ยังไม่มีผู้สมัคร</td></tr>'}
       </tbody></table></div></div>`;
     body.querySelector('#csv').onclick = () => downloadCsv(`รายชื่อ_${comp.name}.csv`, teamsCsvRows(teams, d.competitions));
+    body.querySelector('#certs')?.addEventListener('click', e => openCertsDialog(comp, e.currentTarget));
   }
 
   function drawScore(body, comp, teams, verified) {

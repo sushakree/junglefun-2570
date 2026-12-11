@@ -332,3 +332,15 @@ tr.hl td { background: rgba(201, 164, 92, .14); }
 .pending-list .meta { display: flex; flex-wrap: wrap; gap: 8px; }
 .medal { white-space: nowrap; }
 th.num { text-align: right; }
+
+/* ---------- เกียรติบัตร ---------- */
+.cert-preview { min-height: 200px; }
+.cert-canvas { width: 100%; height: auto; display: block; border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.35); background: #FBF7EC; }
+.verify-ok { width: 84px; height: 84px; margin: 4px auto 0; border-radius: 50%; display: grid; place-items: center; font-size: 46px; font-weight: 700;
+  color: #0B1F17; background: radial-gradient(circle at 35% 30%, #f6e3a8, var(--gold, #C9A45C)); box-shadow: 0 0 0 6px rgba(201,164,92,.18); }
+.verify-tbl { width: 100%; text-align: left; margin: 0 auto; }
+.verify-tbl th { width: 30%; color: var(--muted); font-weight: 400; white-space: nowrap; }
+.sig-box { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.sig-box img { max-height: 80px; max-width: 260px; background: #FBF7EC; border-radius: 6px; padding: 6px; }
+.cert-samples { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 12px; }
+.cert-samples figure { margin: 0; } .cert-samples figcaption { text-align: center; font-size: .9rem; color: var(--muted); margin-top: 6px; }

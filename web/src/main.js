@@ -7,6 +7,7 @@ import { pageHome, pageCompetitions, pageComp, pageDashboard, pageResults } from
 import { pageRegister, pageManage } from './pages/register.js';
 import { pageLogin, pageStaff } from './pages/staff.js';
 import { pageAdmin } from './pages/admin.js';
+import { pageCerts, pageVerify } from './pages/certs.js';
 
 const routes = [
   [/^$/, pageHome, 'home'],
@@ -16,6 +17,8 @@ const routes = [
   [/^manage$/, pageManage, 'manage'],
   [/^dashboard$/, pageDashboard, 'dashboard'],
   [/^results$/, pageResults, 'results'],
+  [/^certs$/, pageCerts, 'certs'],
+  [/^verify(?:\/([^/]+))?$/, pageVerify, 'certs'],
   [/^login$/, pageLogin, ''],
   [/^staff$/, pageStaff, ''],
   [/^admin$/, pageAdmin, ''],
