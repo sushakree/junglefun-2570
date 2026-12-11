@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0B1F17" />
+  <meta name="description" content="รับสมัครแข่งขันทักษะวิชาการ งานเปิดบ้านวิชาการ Jungle Fun มันส์วิชาการ สานทักษะอาชีพ โรงเรียนบ่อสุพรรณวิทยา" />
+  <title>Jungle Fun มันส์วิชาการ สานทักษะอาชีพ</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script type="module" crossorigin src="./assets/index-B-eaxykw.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BOjIJQY4.css">
+</head>
+<body>
+  <div class="jungle-bg" id="jungleBg" aria-hidden="true"></div>
+  <canvas id="fireflies" aria-hidden="true"></canvas>
+
+  <header class="nav">
+    <div class="wrap">
+      <a class="brand" href="#/"><img class="school" src="./school-logo.webp" alt="ตราโรงเรียนบ่อสุพรรณวิทยา" /><img src="./logo.svg" alt="" /><span>Jungle Fun<small>เปิดบ้านวิชาการ 2570</small></span></a>
+      <button class="menu-btn" id="menuBtn" aria-label="เมนู" aria-expanded="false">☰</button>
+      <nav class="nav-links" id="navLinks">
+        <a href="#/" data-nav="home">หน้าแรก</a>
+        <a href="#/competitions" data-nav="competitions">รายการแข่งขัน</a>
+        <a href="#/dashboard" data-nav="dashboard">สรุปยอดสมัคร</a>
+        <a href="#/results" data-nav="results">ประกาศผล</a>
+        <a href="#/certs" data-nav="certs">เกียรติบัตร</a>
+        <a href="#/manage" data-nav="manage">ตรวจสอบ/แก้ไขการสมัคร</a>
+        <a href="#/register" data-nav="register" class="cta">สมัครแข่งขัน</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="app"><div class="loader">กำลังเข้าสู่ป่า…</div></main>
+
+  <footer>
+    <div class="wrap">
+      <div class="foot-host"><img src="./school-logo.webp" alt="ตราโรงเรียนบ่อสุพรรณวิทยา" width="64" height="64" /><div><b>โรงเรียนบ่อสุพรรณวิทยา</b><br />งานเปิดบ้านวิชาการ · Jungle Fun</div></div>
+      <div id="footContact"></div>
+      <div class="small" style="margin-top:6px"><a href="#/login" style="color:var(--muted)">สำหรับเจ้าหน้าที่</a></div>
+    </div>
+  </footer>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
