@@ -128,12 +128,12 @@ function printScoreSheet(ev, comp, teams) {
 }
 
 /** หน้าต่างรายการเกียรติบัตรของรายการแข่งขัน (ครู/admin) */
-export async function openCertsDialog(comp, btn) {
+export async function openCertsDialog(comp, btn, { admin = false } = {}) {
   busy(btn, true, 'กำลังโหลด…');
   try {
     const r = await api('certData', { comp_id: comp.id });
     const dlg = modal('เกียรติบัตร · ' + comp.name, '<div id="ct"></div>', { wide: true });
-    certTable(dlg.querySelector('#ct'), r.certs, r.event, `เกียรติบัตร_${safeName(comp.name)}.pdf`);
+    certTable(dlg.querySelector('#ct'), r.certs, r.event, `เกียรติบัตร_${safeName(comp.name)}.pdf`, admin ? { printSign: { compId: comp.id } } : {});
   } catch (err) { toast(err.message, 'err'); } finally { busy(btn, false); }
 }
 

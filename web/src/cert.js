@@ -226,6 +226,12 @@ export async function renderCert(c, ev, scale = 0.75) {
     const sig = tintSignature(sigRaw, L.sig);
     const h = 128, w = Math.min(500, sig.width * h / sig.height);
     ctx.drawImage(sig, cx - w / 2, 1302, w, h);
+  } else {
+    // ไม่มีลายเซ็น (ฉบับพิมพ์ให้ ผอ. เซ็นสด) → เส้นประให้เซ็น
+    ctx.save();
+    ctx.strokeStyle = L.goldD; ctx.globalAlpha = 0.55; ctx.lineWidth = 3; ctx.setLineDash([3, 9]); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(cx - 300, 1418); ctx.lineTo(cx + 300, 1418); ctx.stroke();
+    ctx.restore();
   }
   ctx.fillStyle = L.ink;
   ctx.font = `400 42px ${SANS}`;

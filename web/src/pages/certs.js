@@ -22,17 +22,38 @@ export async function previewCert(c, ev) {
   } catch (err) { console.error(err); toast('วาดเกียรติบัตรไม่สำเร็จ', 'err'); }
 }
 
-/** ตารางรายการเกียรติบัตร + ปุ่มดู/ดาวน์โหลด */
-export function certTable(host, certs, ev, zipName) {
+/** จำว่ารายการนี้ส่งออกฉบับดิจิทัลแล้ว (ต้องมีก่อนจึงออกฉบับเซ็นสดได้) */
+const digitalKey = id => 'jf_cert_digital_' + id;
+
+/** ตารางรายการเกียรติบัตร + ปุ่มดู/ดาวน์โหลด
+ *  opts.printSign = { compId } → (แอดมิน) ปุ่มส่งออกฉบับไม่มีลายเซ็นสำหรับพิมพ์ให้ ผอ. เซ็นสด */
+export function certTable(host, certs, ev, zipName, opts = {}) {
+  const ps = opts.printSign;
+  const numbered = certs.length && certs.every(c => c.no && c.code);
   host.innerHTML = certs.length ? `<div class="toolbar" style="justify-content:space-between">
       <span class="small muted">ทั้งหมด ${certs.length} ใบ · ผู้ได้รับรางวัล ${certs.filter(c => c.type === 'winner').length} · เข้าร่วม ${certs.filter(c => c.type === 'participant').length} · ครู ${certs.filter(c => c.type === 'coach').length}</span>
-      <button class="btn sm" data-all>⬇ ดาวน์โหลดทั้งหมด (PDF รวม)</button></div>
+      <div class="btn-row"><button class="btn sm" data-all>⬇ ดาวน์โหลดทั้งหมด (PDF รวม)</button>${ps ? '<button class="btn ghost sm" data-sign>🖊 ฉบับพิมพ์ให้ ผอ. เซ็นสด</button>' : ''}</div></div>
+    ${ps ? '<p class="small muted" data-sign-hint style="margin:0 0 10px"></p>' : ''}
     <div class="table-wrap"><table><thead><tr><th>เลขที่</th><th>ชื่อ</th><th>ประเภท</th><th>รายการ / รางวัล</th><th></th></tr></thead><tbody>
     ${certs.map((c, i) => `<tr><td class="small">${esc(c.no)}</td><td><b>${esc(certName(c))}</b><div class="small muted">${esc(c.school)}</div></td>
       <td>${typeChip(c.type)}</td><td>${esc(c.comp)}<div class="small ${c.award ? 'gold' : 'muted'}">${esc(c.award || 'เข้าร่วมการแข่งขัน')}</div></td>
       <td><div class="btn-row" style="flex-wrap:nowrap"><button class="btn subtle sm" data-v="${i}">ดู</button><button class="btn ghost sm" data-d="${i}">PDF</button></div></td></tr>`).join('')}
     </tbody></table></div>` : '<p class="muted center">ยังไม่มีเกียรติบัตร (ออกให้เมื่อประกาศผลรายการแล้ว)</p>';
-  host.querySelector('[data-all]')?.addEventListener('click', e => downloadCertsPdf(certs, ev, zipName, e.currentTarget));
+  host.querySelector('[data-all]')?.addEventListener('click', async e => {
+    await downloadCertsPdf(certs, ev, zipName, e.currentTarget);
+    if (ps) { localStorage.setItem(digitalKey(ps.compId), '1'); syncSign(); }
+  });
+  const signBtn = host.querySelector('[data-sign]'), hint = host.querySelector('[data-sign-hint]');
+  function syncSign() {
+    if (!signBtn) return;
+    const done = numbered && localStorage.getItem(digitalKey(ps.compId));
+    signBtn.disabled = !done;
+    hint.textContent = !numbered ? 'ยังออกเลขที่เกียรติบัตรไม่ครบ — กด "ออกเลขที่ที่ค้าง" ก่อน'
+      : done ? 'ฉบับเซ็นสดใช้เลขที่และ QR เดียวกับฉบับดิจิทัล ไม่มีภาพลายเซ็น (มีเส้นให้เซ็น)'
+      : 'ต้องดาวน์โหลดฉบับดิจิทัล (PDF รวม) ก่อน จึงจะส่งออกฉบับเซ็นสดได้ — เพื่อให้ QR ตรงกันทั้งสองฉบับ';
+  }
+  syncSign();
+  signBtn?.addEventListener('click', e => downloadCertsPdf(certs, { ...ev, signature: '' }, zipName.replace(/\.pdf$/i, '') + '_ฉบับเซ็นสด.pdf', e.currentTarget));
   host.querySelectorAll('[data-v]').forEach(b => b.onclick = () => previewCert(certs[b.dataset.v], ev));
   host.querySelectorAll('[data-d]').forEach(b => b.onclick = e => {
     const c = certs[b.dataset.d];

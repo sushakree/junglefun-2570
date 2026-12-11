@@ -242,7 +242,7 @@ export async function pageAdmin(app) {
 
     p.querySelector('#pub').onclick = e => run(e.currentTarget, () => api('saveConfig', { CERT_PUBLIC: pub ? 'FALSE' : 'TRUE' }), pub ? 'ปิดการดาวน์โหลดแล้ว' : 'เปิดให้ดาวน์โหลดเกียรติบัตรแล้ว');
     p.querySelector('#issue')?.addEventListener('click', e => run(e.currentTarget, () => api('issueCerts', {}), 'ออกเลขที่เกียรติบัตรแล้ว'));
-    p.querySelectorAll('[data-cert]').forEach(b => b.onclick = () => openCertsDialog(d.competitions.find(x => x.id === b.dataset.cert), b));
+    p.querySelectorAll('[data-cert]').forEach(b => b.onclick = () => openCertsDialog(d.competitions.find(x => x.id === b.dataset.cert), b, { admin: true }));
 
     const f = p.querySelector('#sf');
     const showSig = () => {
