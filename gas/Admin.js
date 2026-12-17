@@ -122,7 +122,7 @@ function saveSchool_(me, d) {
       update_('Schools', cur._row, { name, district: str_(d.district, 100) });
       readAll_('Teams').filter(t => t.school_id === cur.id).forEach(t => update_('Teams', t._row, { school_name: name }));
     } else {
-      append_('Schools', { id: 'S' + String(nextSeq_('SCHOOL_SEQ')).padStart(3, '0'), name, district: str_(d.district, 100), created_at: nowIso_() });
+      append_('Schools', { id: nextSchoolId_(), name, district: str_(d.district, 100), created_at: nowIso_() });
     }
     log_(me.username, 'saveSchool', name);
     clearPublicCache_();

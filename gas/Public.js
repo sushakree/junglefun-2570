@@ -93,6 +93,15 @@ function getPublic_() {
   return out;
 }
 
+/** รหัสโรงเรียนถัดไป: ไม่ซ้ำกับรหัสที่มีในชีต (รองรับกรณีเพิ่มโรงเรียนในชีตโดยตรง) */
+function nextSchoolId_() {
+  const p = PropertiesService.getScriptProperties();
+  const maxInSheet = readAll_('Schools').reduce((m, s) => Math.max(m, num_(String(s.id).replace(/^S/, ''), 0)), 0);
+  const n = Math.max(num_(p.getProperty('SCHOOL_SEQ'), 0), maxInSheet) + 1;
+  p.setProperty('SCHOOL_SEQ', String(n));
+  return 'S' + String(n).padStart(3, '0');
+}
+
 /** หาโรงเรียนจากชื่อ ถ้าไม่มีให้เพิ่มใหม่ */
 function findOrCreateSchool_(rawName) {
   const name = normSchool_(rawName);
@@ -100,7 +109,7 @@ function findOrCreateSchool_(rawName) {
   const key = name.replace(/\s/g, '');
   const found = readAll_('Schools').find(s => String(s.name).replace(/\s/g, '') === key);
   if (found) return found;
-  const id = 'S' + String(nextSeq_('SCHOOL_SEQ')).padStart(3, '0');
+  const id = nextSchoolId_();
   const rec = { id, name, district: '', created_at: nowIso_() };
   append_('Schools', rec);
   return rec;
