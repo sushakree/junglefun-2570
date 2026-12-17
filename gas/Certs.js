@@ -39,8 +39,10 @@ function issueCerts_(compIds) {
   const need = readAll_('Members').filter(m => teams[m.team_id] && !m.cert_no)
     .sort((a, b) => String(a.team_id).localeCompare(String(b.team_id)) || (a.role === b.role ? 0 : a.role === 'student' ? -1 : 1) || num_(a.seq) - num_(b.seq));
   if (!need.length) return 0;
+  // เลขถัดไปนับจากเลขสูงสุดที่มีอยู่จริงในชีต (ลบข้อมูลทดสอบแล้วเลขจะเริ่มใหม่ ไม่ข้ามเลข)
   const p = PropertiesService.getScriptProperties();
-  let seq = num_(p.getProperty('CERT_SEQ'), 0);
+  const prefix = 'JF' + yy + '-';
+  let seq = readAll_('Members').reduce((mx, m) => String(m.cert_no).indexOf(prefix) === 0 ? Math.max(mx, num_(String(m.cert_no).slice(prefix.length), 0)) : mx, 0);
   const patches = need.map(m => {
     seq++;
     return { row: m._row, obj: { cert_no: 'JF' + yy + '-' + String(seq).padStart(4, '0'), cert_code: randCode_(6) } };
