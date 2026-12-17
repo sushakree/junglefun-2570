@@ -132,7 +132,8 @@ export async function pageComp(app, id) {
         ${row('ระดับชั้น', esc(c.levels.join(', ')))}
         ${row('ประเภท', `${esc(c.type)} ${c.max_members > 1 ? `ทีมละ ${c.min_members === c.max_members ? c.max_members : c.min_members + '–' + c.max_members} คน` : ''}`)}
         ${row('ครูผู้ฝึกสอน', `ไม่เกิน ${c.max_teachers} คน`)}
-        ${row('จำนวนที่ส่งได้', c.quota_per_school ? `โรงเรียนละไม่เกิน ${c.quota_per_school} ${c.max_members > 1 ? 'ทีม' : 'คน'}` : 'ไม่จำกัด')}
+        ${row('ส่งได้ต่อโรงเรียน', c.quota_per_school ? `ไม่เกิน ${c.quota_per_school} ${c.max_members > 1 ? 'ทีม' : 'คน'}` : 'ไม่จำกัด')}
+        ${row('รับสมัครทั้งหมด', c.max_teams_total ? `${num(c.max_teams_total)} ${c.max_members > 1 ? 'ทีม' : 'คน'} <span class="chip ${c.stats.remaining ? '' : 'bad'}" style="margin-left:6px">${c.stats.remaining ? 'เหลือ ' + num(c.stats.remaining) + ' ที่' : 'เต็มแล้ว'}</span>` : 'ไม่จำกัด')}
         ${row('วันที่', esc(thDate(d.event.date)))}
         ${row('เวลา', c.time_start ? `${esc(c.time_start)}–${esc(c.time_end)} น. ${c.report_time ? `(รายงานตัว ${esc(c.report_time)} น.)` : ''}` : '')}
         ${row('สถานที่', esc(c.venue))}
