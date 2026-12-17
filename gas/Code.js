@@ -22,6 +22,10 @@ const ROUTES = {
   verifyResults: (d, t) => verifyResults_(auth_(t, ['admin', 'staff']), d),
   certData: (d, t) => certData_(auth_(t, ['admin', 'staff']), d),
   issueCerts: (d, t) => issueCertsAdmin_(auth_(t, ['admin']), d),
+  // ครูประจำรายการ: แก้รายละเอียด/แนบไฟล์ของรายการตัวเอง
+  saveMyCompetition: (d, t) => saveCompetition_(auth_(t, ['admin', 'staff']), d),
+  uploadCompFile: (d, t) => uploadCompFile_(auth_(t, ['admin', 'staff']), d),
+  deleteCompFile: (d, t) => deleteCompFile_(auth_(t, ['admin', 'staff']), d),
   // ผู้ดูแลระบบ: ประกาศผล
   publishResults: (d, t) => publishResults_(auth_(t, ['admin']), d),
   // ผู้ดูแลระบบ

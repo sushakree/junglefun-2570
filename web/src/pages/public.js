@@ -139,6 +139,14 @@ export async function pageComp(app, id) {
         ${row('สมัครแล้ว', `${num(c.stats.teams)} ${c.max_members > 1 ? 'ทีม' : 'คน'} จาก ${num(c.stats.schools)} โรงเรียน`)}
       </dl>
     </div>
+    ${(() => {
+      const imgs = (c.files || []).filter(f => f.kind === 'image'), pdfs = (c.files || []).filter(f => f.kind === 'pdf');
+      if (!imgs.length && !pdfs.length) return '';
+      return `<div class="card" style="margin-top:20px" data-reveal>
+        ${pdfs.length ? `<h3 class="gold" style="margin-top:0">เอกสารรายละเอียด</h3><div class="doc-links">${pdfs.map(f => `<a class="btn subtle" href="${esc(f.url)}" target="_blank" rel="noopener">📄 ${esc(f.name.replace(/\.pdf$/i, ''))}</a>`).join('')}</div>` : ''}
+        ${imgs.length ? `<h3 class="gold" ${pdfs.length ? '' : 'style="margin-top:0"'}>สื่อประชาสัมพันธ์</h3><div class="promo">${imgs.map(f => `<a href="${esc(f.url)}" target="_blank" rel="noopener"><img src="${esc(f.thumb)}" alt="อินโฟกราฟิก ${esc(c.name)}" loading="lazy"></a>`).join('')}</div>` : ''}
+      </div>`;
+    })()}
     <div class="grid c2" style="margin-top:20px">
       ${c.description ? `<div class="card" data-reveal><h3 class="gold">รูปแบบและวิธีการแข่งขัน</h3><p class="prose">${esc(c.description)}</p></div>` : ''}
       ${c.rules ? `<div class="card" data-reveal><h3 class="gold">กติกาการแข่งขัน</h3><p class="prose">${esc(c.rules)}</p></div>` : ''}

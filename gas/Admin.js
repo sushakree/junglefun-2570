@@ -75,6 +75,14 @@ function saveCompetition_(me, d) {
   };
   return withLock_(() => {
     const cur = d.id ? readAll_('Competitions').find(c => c.id === d.id) : null;
+    if (me.role !== 'admin') {
+      // ครูประจำรายการ: แก้ได้เฉพาะรายการที่ได้รับมอบหมาย ไม่เปลี่ยนสถานะเปิด/ปิด ลำดับ และกลุ่มสาระ
+      if (!cur) throw userErr_('ครูประจำรายการเพิ่มรายการใหม่ไม่ได้ — ติดต่อผู้ดูแลระบบ', 'FORBIDDEN');
+      compOrThrow_(me, cur.id);
+      rec.active = bool_(cur.active) ? 'TRUE' : 'FALSE';
+      rec.sort = cur.sort;
+      rec.department = cur.department;
+    }
     if (cur) {
       update_('Competitions', cur._row, rec);
       rec.id = cur.id;

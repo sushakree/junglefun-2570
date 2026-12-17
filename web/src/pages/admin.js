@@ -1,8 +1,8 @@
 import { api, invalidatePublic } from '../api.js';
 import { esc, toast, busy, fullName, downloadCsv, thDate, modal, confirmBox, medalTally, ABSENT } from '../util.js';
-import { GRADES } from '../config.js';
 import { requireLogin, staffBar, bindStaffBar, teamsCsvRows, resultSheets, openCertsDialog } from './staff.js';
 import { teamForm } from './register.js';
+import { openCompEditor } from './compEditor.js';
 import { renderCert, CERT_TYPE_LABEL } from '../cert.js';
 
 const TABS = [['teams', 'ทีมที่สมัคร'], ['comps', 'รายการแข่งขัน'], ['results', 'ผลการแข่งขัน'], ['certs', 'เกียรติบัตร'], ['schools', 'โรงเรียน'], ['users', 'ผู้ใช้'], ['settings', 'ตั้งค่างาน']];
@@ -104,64 +104,8 @@ export async function pageAdmin(app) {
   }
 
   function editComp(c) {
-    const v = k => esc(c[k] ?? '');
-    const crit = c.criteria?.length ? c.criteria : [{ name: '', max: '' }];
     const users = d.users.filter(u => c.id && u.comp_ids.split(',').includes(c.id)).map(u => u.display_name).join(', ');
-    const dl = modal(c.id ? 'แก้ไขรายการ' : 'เพิ่มรายการแข่งขัน', `<form novalidate>
-      <div class="row"><div class="field" style="grid-column:span 2"><label class="req">ชื่อรายการ</label><input name="name" value="${v('name')}"></div>
-        <div class="field"><label>กลุ่มสาระ/งาน</label><input name="department" value="${v('department')}"></div>
-        <div class="field"><label>ลำดับการแสดง</label><input name="sort" type="number" value="${v('sort') || d.competitions.length + 1}"></div></div>
-      <div class="field"><span class="label">ระดับชั้นที่สมัครได้</span><div class="checks">${GRADES.map(g => `<label><input type="checkbox" name="lv" value="${g}" ${(c.levels || []).includes(g) ? 'checked' : ''}> ${g}</label>`).join('')}</div></div>
-      <div class="row">
-        <div class="field"><label>นักเรียนต่อทีม (ต่ำสุด)</label><input name="min_members" type="number" min="1" value="${v('min_members') || 1}"></div>
-        <div class="field"><label>นักเรียนต่อทีม (สูงสุด)</label><input name="max_members" type="number" min="1" value="${v('max_members') || 1}"></div>
-        <div class="field"><label>ครูต่อทีม (สูงสุด)</label><input name="max_teachers" type="number" min="1" value="${v('max_teachers') || 1}"></div>
-        <div class="field"><label>โควตาต่อโรงเรียน (0=ไม่จำกัด)</label><input name="quota_per_school" type="number" min="0" value="${v('quota_per_school') || (c.id ? 0 : 1)}"></div>
-        <div class="field"><label>รับทั้งหมด (0=ไม่จำกัด)</label><input name="max_teams_total" type="number" min="0" value="${v('max_teams_total') || 0}"></div>
-      </div>
-      <div class="row">
-        <div class="field"><label>เวลาเริ่ม</label><input name="time_start" type="time" value="${v('time_start')}"></div>
-        <div class="field"><label>เวลาสิ้นสุด</label><input name="time_end" type="time" value="${v('time_end')}"></div>
-        <div class="field"><label>รายงานตัว</label><input name="report_time" type="time" value="${v('report_time')}"></div>
-        <div class="field" style="grid-column:span 2"><label>สถานที่</label><input name="venue" value="${v('venue')}"></div>
-      </div>
-      <div class="field"><label>รูปแบบและวิธีการแข่งขัน</label><textarea name="description">${v('description')}</textarea></div>
-      <div class="field"><label>กติกาการแข่งขัน</label><textarea name="rules">${v('rules')}</textarea></div>
-      <div class="row"><div class="field"><label>อุปกรณ์ที่ผู้แข่งขันเตรียมมาเอง</label><textarea name="equipment_self">${v('equipment_self')}</textarea></div>
-        <div class="field"><label>อุปกรณ์ที่โรงเรียนจัดให้</label><textarea name="equipment_provided">${v('equipment_provided')}</textarea></div></div>
-      <div class="field"><span class="label">เกณฑ์การให้คะแนน <b id="sum" class="gold"></b></span><div id="crit"></div>
-        <button type="button" class="btn subtle sm" id="addc" style="margin-top:6px">+ เพิ่มเกณฑ์</button></div>
-      <div class="field"><label>วิธีให้เหรียญ</label><select name="medal_by">
-        <option value="score" ${c.medal_by !== 'rank' ? 'selected' : ''}>ตามเกณฑ์คะแนน (ร้อยละของคะแนนเต็ม ทอง/เงิน/ทองแดง/เข้าร่วม)</option>
-        <option value="rank" ${c.medal_by === 'rank' ? 'selected' : ''}>ตามอันดับ (ที่ 1 ทอง · ที่ 2 เงิน · ที่ 3 ทองแดง · ที่เหลือเข้าร่วม) เหมาะกับกีฬา/แข่งแพ้คัดออก</option></select></div>
-      <div class="field"><label>รางวัล</label><textarea name="prizes">${v('prizes')}</textarea></div>
-      <div class="row"><div class="field"><label>ครูผู้รับผิดชอบ</label><input name="contact_name" value="${v('contact_name')}"></div>
-        <div class="field"><label>เบอร์ติดต่อ</label><input name="contact_phone" value="${v('contact_phone')}"></div></div>
-      <div class="checks"><label><input type="checkbox" name="active" ${c.active === false ? '' : 'checked'}> เปิดใช้งาน (แสดงบนเว็บและรับสมัคร)</label>
-</div>
-      ${users ? `<p class="small muted">ครูที่ดูแล: ${esc(users)}</p>` : ''}
-      <button class="btn block" style="margin-top:16px">บันทึกรายการ</button></form>`, { wide: true });
-    const f = dl.querySelector('form');
-    const critBox = dl.querySelector('#crit');
-    const critRow = x => `<div class="row crit" style="grid-template-columns:1fr 110px 40px;margin-bottom:6px"><input placeholder="รายการประเมิน" value="${esc(x.name)}" data-k="name"><input type="number" placeholder="คะแนน" value="${esc(x.max)}" data-k="max"><button type="button" class="icon-btn" data-delc>×</button></div>`;
-    const sum = () => { dl.querySelector('#sum').textContent = 'รวม ' + [...critBox.querySelectorAll('[data-k=max]')].reduce((s2, i) => s2 + (Number(i.value) || 0), 0) + ' คะแนน'; };
-    critBox.innerHTML = crit.map(critRow).join('');
-    critBox.oninput = sum;
-    critBox.onclick = e => { if (e.target.matches('[data-delc]')) { e.target.closest('.crit').remove(); sum(); } };
-    dl.querySelector('#addc').onclick = () => { critBox.insertAdjacentHTML('beforeend', critRow({ name: '', max: '' })); };
-    sum();
-    f.onsubmit = async e => {
-      e.preventDefault();
-      const data = { id: c.id };
-      ['name', 'department', 'sort', 'min_members', 'max_members', 'max_teachers', 'quota_per_school', 'max_teams_total', 'time_start', 'time_end', 'report_time', 'venue', 'description', 'rules', 'equipment_self', 'equipment_provided', 'prizes', 'contact_name', 'contact_phone']
-        .forEach(k => { data[k] = f[k].value; });
-      data.levels = [...f.querySelectorAll('[name=lv]:checked')].map(i => i.value);
-      data.active = f.active.checked;
-      data.medal_by = f.medal_by.value;
-      data.criteria = [...critBox.querySelectorAll('.crit')].map(r => ({ name: r.querySelector('[data-k=name]').value, max: r.querySelector('[data-k=max]').value }));
-      if (!data.levels.length) return toast('กรุณาเลือกระดับชั้นอย่างน้อย 1 ชั้น', 'err');
-      if (await run(e.submitter, () => api('saveCompetition', data), 'บันทึกรายการแล้ว')) dl.close();
-    };
+    openCompEditor(c, { admin: true, nextSort: d.competitions.length + 1, users, onSaved: () => reload() });
   }
 
   // ---------- ผลการแข่งขัน ----------

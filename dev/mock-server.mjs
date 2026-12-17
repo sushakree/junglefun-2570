@@ -50,6 +50,19 @@ const ss = {
   deleteSheet: s => sheets.splice(sheets.indexOf(s), 1),
 };
 const cache = new Map();
+// Drive จำลอง: เก็บไฟล์ในหน่วยความจำ เปิดดูได้ที่ /__file/<id>
+const driveFiles = new Map();
+const mkFile = (blob) => {
+  const id = 'F' + crypto.randomUUID().replace(/-/g, '').slice(0, 20);
+  const f = { id, ...blob, trashed: false, sharing: null };
+  driveFiles.set(id, f);
+  return {
+    getId: () => id,
+    setSharing: (a, p) => { if (process.env.MOCK_NO_SHARE === '1') throw new Error('sharing blocked'); f.sharing = a + ':' + p; },
+    setTrashed: v => { f.trashed = v; },
+  };
+};
+const mkFolder = (name) => ({ getId: () => 'FOLDER-' + name, createFolder: n => mkFolder(n), createFile: b => mkFile(b), getParents: () => ({ hasNext: () => false }) });
 const props = new Map();
 const ctx = {
   console,
@@ -61,11 +74,18 @@ const ctx = {
     remove: k => cache.delete(k),
   }) },
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => props.get(k) ?? null, setProperty: (k, v) => props.set(k, String(v)) }) },
+  DriveApp: {
+    Access: { ANYONE_WITH_LINK: 'ANYONE_WITH_LINK' }, Permission: { VIEW: 'VIEW' },
+    getFolderById: id => mkFolder(id), getRootFolder: () => mkFolder('root'),
+    getFileById: id => { const f = driveFiles.get(id); if (!f) throw new Error('no file'); return { setTrashed: v => { f.trashed = v; } }; },
+  },
   LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock: () => {}, releaseLock: () => {} }) },
   Utilities: {
     DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
     computeDigest: (alg, s) => [...crypto.createHash('sha256').update(s, 'utf8').digest()].map(b => (b > 127 ? b - 256 : b)),
     getUuid: () => crypto.randomUUID(),
+    base64Decode: b => [...Buffer.from(b, 'base64')].map(x => (x > 127 ? x - 256 : x)),
+    newBlob: (bytes, mime, name) => ({ bytes: Buffer.from(bytes.map(x => (x + 256) % 256)), mime, name }),
     formatDate: (d, tz, fmt) => new Date(d.getTime() + 7 * 3600e3).toISOString().slice(0, 10),
   },
 };
@@ -74,6 +94,8 @@ for (const f of fs.readdirSync(root).filter(f => f.endsWith('.js'))) {
   vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 }
 // ทำให้ const ระดับบนสุดเข้าถึงได้ และรีเซ็ต cache ต่อคำขอ (เหมือน GAS ที่เริ่มใหม่ทุกครั้ง)
+// ลิงก์ไฟล์ชี้มาที่เซิร์ฟเวอร์จำลองแทน Google Drive
+vm.runInContext(`{ const orig = compFiles_; compFiles_ = c => orig(c).map(f => Object.assign(f, { url: 'http://localhost:${PORT}/__file/' + f.id, thumb: 'http://localhost:${PORT}/__file/' + f.id })); }`, ctx);
 vm.runInContext('globalThis.__handle = (b) => { for (const k of Object.keys(_db)) delete _db[k]; return handle_(b); }; globalThis.__setup = setup;', ctx);
 
 const logs = [];
@@ -100,7 +122,14 @@ http.createServer((req, res) => {
   req.on('data', c => { body += c; });
   req.on('end', () => {
     let out;
-    if (req.url.startsWith('/__sheet')) {
+    if (req.url.startsWith('/__file/')) {
+      const f = driveFiles.get(req.url.slice(8));
+      if (!f || f.trashed) { res.statusCode = 404; res.end('not found'); return; }
+      res.setHeader('Content-Type', f.mime); res.end(f.bytes); return;
+    }
+    if (req.url.startsWith('/__drive')) {
+      out = { content: JSON.stringify([...driveFiles.values()].map(f => ({ id: f.id, name: f.name, mime: f.mime, size: f.bytes.length, trashed: f.trashed, sharing: f.sharing }))) };
+    } else if (req.url.startsWith('/__sheet')) {
       out = { content: JSON.stringify(Object.fromEntries(sheets.map(s => [s.name, s.rows]))) };
     } else if (req.url.startsWith('/__log')) {
       out = { content: JSON.stringify(logs) };

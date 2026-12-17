@@ -1,5 +1,6 @@
 import { api, session } from '../api.js';
 import { certTable } from './certs.js';
+import { openCompEditor, filesPanel } from './compEditor.js';
 import { safeName } from '../cert.js';
 import { esc, toast, busy, fullName, downloadCsv, thDate, modal, confirmBox, MEDALS, ABSENT, rankLabel, computeResults, medalHtml, medalTally, printDoc } from '../util.js';
 
@@ -143,7 +144,7 @@ export async function pageStaff(app) {
   const d = await api('staffData');
   let cur = sessionStorage.getItem('jf_staff_comp') || d.competitions[0]?.id || '';
   if (!d.competitions.some(c => c.id === cur)) cur = d.competitions[0]?.id || '';
-  let view = sessionStorage.getItem('jf_staff_view') || 'list';
+  let view = sessionStorage.getItem('jf_staff_view') || 'info';
   let dirty = false;
   const isAdmin = s.user.role === 'admin';
 
@@ -159,11 +160,11 @@ export async function pageStaff(app) {
     const status = !comp ? '' : comp.results_published ? '<span class="chip ok">📣 ประกาศผลแล้ว</span>'
       : verified ? '<span class="chip gold">🔒 ยืนยันผลแล้ว · รอประกาศ</span>' : '<span class="chip">✏️ กำลังกรอกคะแนน</span>';
     app.innerHTML = `<section class="wrap section">
-      ${staffBar(s, view === 'score' ? 'บันทึกคะแนน' : 'รายชื่อผู้สมัคร')}
+      ${staffBar(s, ({ score: 'บันทึกคะแนน', info: 'รายละเอียดรายการ', list: 'รายชื่อผู้สมัคร' })[view] || 'รายชื่อผู้สมัคร')}
       ${!d.competitions.length ? '<div class="card">ยังไม่ได้รับมอบหมายรายการ กรุณาติดต่อผู้ดูแลระบบ</div>' : `
       <div class="toolbar no-print">
         <select id="comp" aria-label="รายการ">${d.competitions.map(c => `<option value="${esc(c.id)}" ${c.id === cur ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
-        <div class="seg" role="tablist"><button data-view="list" class="${view === 'list' ? 'on' : ''}">รายชื่อ</button><button data-view="score" class="${view === 'score' ? 'on' : ''}">กรอกคะแนน</button></div>
+        <div class="seg" role="tablist">${[['info', 'รายละเอียด/ไฟล์'], ['list', 'รายชื่อผู้สมัคร'], ['score', 'กรอกคะแนน']].map(([k, l]) => `<button data-view="${k}" class="${view === k ? 'on' : ''}">${l}</button>`).join('')}</div>
         ${status}
       </div>
       <div id="body"></div>`}
@@ -179,8 +180,44 @@ export async function pageStaff(app) {
       view = b.dataset.view; sessionStorage.setItem('jf_staff_view', view); draw();
     });
     const body = app.querySelector('#body');
-    if (view === 'score') drawScore(body, comp, teams, verified); else drawList(body, comp, teams);
+    if (view === 'score') drawScore(body, comp, teams, verified); else if (view === 'info') drawInfo(body, comp, teams); else drawList(body, comp, teams);
   };
+
+  function drawInfo(body, comp, teams) {
+    const nStu = teams.reduce((n, t) => n + t.students.length, 0), nTea = teams.reduce((n, t) => n + t.teachers.length, 0);
+    const row = (k, val) => val ? `<dt>${k}</dt><dd>${val}</dd>` : '';
+    const full = (comp.criteria || []).reduce((a, x) => a + Number(x.max || 0), 0);
+    body.innerHTML = `<div class="grid c2" style="align-items:start">
+      <div class="card">
+        <div class="toolbar" style="justify-content:space-between"><h3 class="gold" style="margin:0">${esc(comp.name)}</h3>
+          <div class="btn-row"><a class="btn subtle sm" href="#/comp/${esc(comp.id)}" target="_blank" rel="noopener">ดูบนเว็บ ↗</a><button class="btn sm" id="edit">✏️ แก้ไขรายละเอียด</button></div></div>
+        ${comp.active ? '' : '<div class="form-msg err">รายการนี้ปิดการใช้งานอยู่ (ไม่แสดงบนเว็บ) — ติดต่อผู้ดูแลระบบ</div>'}
+        <dl class="info-dl">
+          ${row('สมัครแล้ว', `<b>${teams.length}</b> ${comp.max_members > 1 ? 'ทีม' : 'คน'} · นักเรียน ${nStu} · ครู ${nTea}${comp.max_teams_total ? ` (รับ ${comp.max_teams_total})` : ''}`)}
+          ${row('ระดับชั้น', esc((comp.levels || []).join(', ')))}
+          ${row('ประเภท', `${esc(comp.type)} ${comp.max_members > 1 ? `ทีมละ ${comp.min_members === comp.max_members ? comp.max_members : comp.min_members + '–' + comp.max_members} คน` : ''} · ครูไม่เกิน ${comp.max_teachers}`)}
+          ${row('โควตา', comp.quota_per_school ? `โรงเรียนละ ${comp.quota_per_school}` : 'ไม่จำกัด')}
+          ${row('เวลา', comp.time_start ? `${esc(comp.time_start)}–${esc(comp.time_end)} น.${comp.report_time ? ` (รายงานตัว ${esc(comp.report_time)})` : ''}` : '')}
+          ${row('สถานที่', esc(comp.venue))}
+          ${row('เกณฑ์คะแนน', (comp.criteria || []).length ? esc(comp.criteria.map(x => `${x.name} ${x.max}`).join(' · ')) + ` (รวม ${full})` : '<span class="muted">ยังไม่กำหนด</span>')}
+          ${row('รางวัล', `<span class="prose">${esc(comp.prizes)}</span>`)}
+          ${row('ผู้รับผิดชอบ', esc([comp.contact_name, comp.contact_phone].filter(Boolean).join(' · ')))}
+        </dl>
+        ${comp.description ? `<h4>รูปแบบและวิธีการแข่งขัน</h4><p class="prose small">${esc(comp.description)}</p>` : ''}
+        ${comp.rules ? `<h4>กติกา</h4><p class="prose small">${esc(comp.rules)}</p>` : ''}
+      </div>
+      <div class="card"><h3 class="gold" style="margin-top:0">ไฟล์แนบ / สื่อประชาสัมพันธ์</h3><div id="files"></div></div>
+    </div>`;
+    filesPanel(body.querySelector('#files'), comp);
+    body.querySelector('#edit').onclick = () => openCompEditor(comp, {
+      admin: false,
+      onSaved: (saved, o) => {
+        if (o.filesOnly) return;
+        const i = d.competitions.findIndex(c => c.id === saved.id);
+        if (i >= 0) d.competitions[i] = Object.assign(saved, { files: saved.files || comp.files });
+      },
+    }).addEventListener('close', () => draw());
+  }
 
   function drawList(body, comp, teams) {
     body.innerHTML = `<div class="card">

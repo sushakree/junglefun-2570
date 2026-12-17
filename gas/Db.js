@@ -9,7 +9,7 @@ const SCHEMA = {
   Competitions: ['id', 'name', 'department', 'levels', 'type', 'min_members', 'max_members', 'max_teachers',
     'quota_per_school', 'max_teams_total', 'time_start', 'time_end', 'report_time', 'venue', 'description',
     'rules', 'equipment_self', 'equipment_provided', 'criteria', 'prizes', 'contact_name', 'contact_phone',
-    'active', 'results_published', 'sort', 'updated_at', 'medal_by'],
+    'active', 'results_published', 'sort', 'updated_at', 'medal_by', 'files'],
   Schools: ['id', 'name', 'district', 'created_at'],
   Teams: ['id', 'comp_id', 'school_id', 'school_name', 'team_no', 'coord_name', 'coord_phone', 'edit_hash',
     'status', 'created_at', 'updated_at', 'total', 'rank', 'rank_manual', 'medal', 'verified', 'medal_manual', 'percent'],

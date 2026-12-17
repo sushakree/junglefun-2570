@@ -17,6 +17,7 @@ function compPublic_(c) {
     description: c.description, rules: c.rules, equipment_self: c.equipment_self, equipment_provided: c.equipment_provided,
     criteria: parseJson_(c.criteria, []), prizes: c.prizes, contact_name: c.contact_name, contact_phone: c.contact_phone,
     results_published: bool_(c.results_published), sort: num_(c.sort, 99), medal_by: c.medal_by === 'rank' ? 'rank' : 'score',
+    files: compFiles_(c),
   };
 }
 
