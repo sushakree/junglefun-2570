@@ -69,6 +69,14 @@ export async function pageHome(app) {
         ['4', 'มาแข่งขัน', `รายงานตัวตามเวลาของแต่ละรายการ วันที่ ${thDate(ev.date)}`],
       ].map(([n, t, s]) => `<div class="card" data-reveal><div class="gold" style="font:700 2rem var(--sans)">${n}</div><h3>${t}</h3><p class="muted small" style="margin:0">${esc(s)}</p></div>`).join('')}
     </div>
+  </section>
+
+  <section class="wrap section">
+    <div class="center"><div class="eyebrow">Benefits</div><h2>สิทธิประโยชน์ผู้เข้าร่วม</h2><div class="divider">✦</div></div>
+    <div class="grid c2">
+      <div class="card benefit" data-reveal><div class="benefit-ic">🚌</div><div><h3>ค่าพาหนะ <span class="gold">300 บาท</span> / โรงเรียน</h3><p class="muted small" style="margin:0">ทุกโรงเรียนที่พานักเรียนเข้าร่วมกิจกรรมในวันที่ ${thDate(ev.date)} โรงเรียนบ่อสุพรรณวิทยาช่วยค่าพาหนะโรงเรียนละ 300 บาท</p></div></div>
+      <div class="card benefit" data-reveal><div class="benefit-ic">🍱</div><div><h3>คูปองอาหาร <span class="gold">20 บาท</span> / คน</h3><p class="muted small" style="margin:0">นักเรียนที่เข้าร่วมกิจกรรมจะได้รับคูปองอาหารมูลค่า 20 บาท</p></div></div>
+    </div>
   </section>`;
 
   const cd = app.querySelector('#cd');
