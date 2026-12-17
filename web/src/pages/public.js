@@ -157,8 +157,7 @@ export async function pageComp(app, id) {
       ${c.criteria.length ? `<div class="card" data-reveal><h3 class="gold">เกณฑ์การให้คะแนน</h3>
         <div class="table-wrap"><table><thead><tr><th>รายการประเมิน</th><th style="text-align:right">คะแนน</th></tr></thead><tbody>
         ${c.criteria.map(x => `<tr><td>${esc(x.name)}</td><td class="num">${esc(x.max)}</td></tr>`).join('')}
-        <tr><td><b>รวม</b></td><td class="num"><b>${total}</b></td></tr></tbody></table></div>
-        <p class="small muted" style="margin:10px 0 0">เกณฑ์เหรียญ: ทอง ${d.event.medal.gold}+ · เงิน ${d.event.medal.silver}–${d.event.medal.gold - 1} · ทองแดง ${d.event.medal.bronze}–${d.event.medal.silver - 1} · ต่ำกว่านั้นได้รับเกียรติบัตรเข้าร่วม</p></div>` : ''}
+        <tr><td><b>รวม</b></td><td class="num"><b>${total}</b></td></tr></tbody></table></div></div>` : ''}
       ${c.prizes ? `<div class="card" data-reveal><h3 class="gold">รางวัล</h3><p class="prose">${esc(c.prizes)}</p></div>` : ''}
       ${c.contact_name ? `<div class="card" data-reveal><h3 class="gold">ครูผู้รับผิดชอบ</h3><p>${esc(c.contact_name)}<br>${c.contact_phone ? `📞 <a href="tel:${esc(c.contact_phone)}">${esc(c.contact_phone)}</a>` : ''}</p></div>` : ''}
     </div>
