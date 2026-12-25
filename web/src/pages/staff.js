@@ -1,6 +1,7 @@
-import { api, session } from '../api.js';
+import { api, session, invalidatePublic } from '../api.js';
 import { certTable } from './certs.js';
 import { openCompEditor, filesPanel } from './compEditor.js';
+import { teamForm } from './register.js';
 import { safeName } from '../cert.js';
 import { esc, toast, busy, fullName, downloadCsv, thDate, modal, confirmBox, MEDALS, ABSENT, rankLabel, computeResults, medalHtml, medalTally, printDoc } from '../util.js';
 
@@ -180,7 +181,7 @@ export async function pageStaff(app) {
       view = b.dataset.view; sessionStorage.setItem('jf_staff_view', view); draw();
     });
     const body = app.querySelector('#body');
-    if (view === 'score') drawScore(body, comp, teams, verified); else if (view === 'info') drawInfo(body, comp, teams); else drawList(body, comp, teams);
+    if (view === 'score') drawScore(body, comp, teams, verified); else if (view === 'info') drawInfo(body, comp, teams); else drawList(body, comp, teams, verified);
   };
 
   function drawInfo(body, comp, teams) {
@@ -219,16 +220,66 @@ export async function pageStaff(app) {
     }).addEventListener('close', () => draw());
   }
 
-  function drawList(body, comp, teams) {
+  /** โหลดข้อมูลล่าสุดแล้ววาดหน้าใหม่ หลังเพิ่ม/แก้/ยกเลิกทีม */
+  const reload = async () => { Object.assign(d, await api('staffData')); invalidatePublic(); draw(); };
+
+  /** ฟอร์มเพิ่มทีม (t = null) หรือแก้ไขทีม */
+  function openTeam(comp, t) {
+    const unit = comp.max_members > 1 ? 'ทีม' : 'ผู้สมัคร';
+    const dl = modal(t ? `แก้ไข${unit} ${t.id}` : `เพิ่ม${unit} · ${comp.name}`, `<form novalidate><div id="tf"></div>
+      <p class="small muted">จำนวนนักเรียน/ครูต่อทีม โควตา และจำนวนรับ ปรับได้ที่แท็บ "รายละเอียด/ไฟล์" → แก้ไขรายละเอียด</p>
+      <div id="msg"></div><button class="btn block" style="margin-top:12px">${t ? 'บันทึก' : 'เพิ่ม' + unit}</button></form>`, { wide: true });
+    const read = teamForm(dl.querySelector('#tf'), comp, t || {}, d.schools || []);
+    dl.querySelector('form').onsubmit = async e => {
+      e.preventDefault();
+      const btn = e.submitter, msg = dl.querySelector('#msg');
+      const showErr = list => { msg.innerHTML = `<div class="form-msg err">${list.map(esc).join('<br>')}</div>`; };
+      const { errors, data } = read();
+      msg.innerHTML = '';
+      if (errors.length) return showErr(errors);
+      busy(btn, true);
+      let r;
+      try { r = await api(t ? 'adminSaveTeam' : 'addTeam', t ? { id: t.id, ...data } : { comp_id: comp.id, ...data }); }
+      catch (err) { showErr([err.message]); busy(btn, false); return; }
+      dl.close();
+      toast(t ? 'บันทึกแล้ว' : `เพิ่ม${unit}แล้ว`);
+      if (!t) modal(`เพิ่ม${unit}แล้ว`, `<p>โรงเรียน${esc(r.school)}${r.team_no > 1 ? ` · ทีมที่ ${r.team_no}` : ''}</p>
+        <p>รหัสทีม <b class="gold">${esc(r.team_id)}</b><br>รหัสแก้ไข <b class="gold">${esc(r.edit_code)}</b></p>
+        <p class="small muted">ส่งรหัสทั้งสองให้โรงเรียน ถ้าต้องการให้โรงเรียนแก้ไขข้อมูลเอง รหัสแก้ไขแสดงครั้งนี้ครั้งเดียว</p>`);
+      try { await reload(); } catch (err) { toast(err.message, 'err'); }
+    };
+  }
+
+  function drawList(body, comp, teams, verified) {
+    const unit = comp.max_members > 1 ? 'ทีม' : 'ผู้สมัคร';
+    const canEdit = !verified || isAdmin;
+    const cancelled = (d.cancelled || []).filter(t => t.comp_id === comp.id);
     body.innerHTML = `<div class="card">
       <div class="toolbar" style="justify-content:space-between"><h3 class="gold" style="margin:0">${esc(comp.name)} <span class="small muted">· ${teams.length} ${comp.max_members > 1 ? 'ทีม' : 'คน'} · ${teams.reduce((n, t) => n + t.students.length, 0)} นักเรียน</span></h3>
-        <div class="btn-row no-print">${comp.results_published ? '<button class="btn sm" id="certs">🎓 เกียรติบัตร</button>' : ''}<button class="btn subtle sm" id="csv">ดาวน์โหลด CSV</button><button class="btn subtle sm" onclick="print()">พิมพ์รายชื่อ</button></div></div>
-      <div class="table-wrap"><table><thead><tr><th>#</th><th>รหัส</th><th>โรงเรียน</th><th>นักเรียน</th><th>ครูผู้ฝึกสอน</th><th>ผู้ประสานงาน</th></tr></thead><tbody>
+        <div class="btn-row no-print">${verified ? '' : `<button class="btn sm" id="addTeam">+ เพิ่ม${unit}</button>`}${comp.results_published ? '<button class="btn sm" id="certs">🎓 เกียรติบัตร</button>' : ''}<button class="btn subtle sm" id="csv">ดาวน์โหลด CSV</button><button class="btn subtle sm" onclick="print()">พิมพ์รายชื่อ</button></div></div>
+      ${canEdit ? '' : '<div class="form-msg ok no-print">🔒 ยืนยันผลแล้ว รายชื่อถูกล็อก หากต้องแก้ไขกรุณาติดต่อผู้ดูแลระบบ</div>'}
+      <div class="table-wrap"><table><thead><tr><th>#</th><th>รหัส</th><th>โรงเรียน</th><th>นักเรียน</th><th>ครูผู้ฝึกสอน</th><th>ผู้ประสานงาน</th>${canEdit ? '<th class="no-print"></th>' : ''}</tr></thead><tbody>
       ${teams.map((t, i) => `<tr><td>${i + 1}</td><td>${esc(t.id)}</td><td>${esc(teamLabel(t))}</td>
         <td>${t.students.map(p => `${esc(fullName(p))} <span class="muted small">${esc(p.grade)}</span>`).join('<br>')}</td>
         <td>${t.teachers.map(p => esc(fullName(p))).join('<br>')}</td>
-        <td>${esc(t.coord_name)}<br><a href="tel:${esc(t.coord_phone)}">${esc(t.coord_phone)}</a></td></tr>`).join('') || '<tr><td colspan="6" class="muted center">ยังไม่มีผู้สมัคร</td></tr>'}
-      </tbody></table></div></div>`;
+        <td>${esc(t.coord_name)}<br><a href="tel:${esc(t.coord_phone)}">${esc(t.coord_phone)}</a></td>
+        ${canEdit ? `<td class="no-print"><div class="btn-row" style="flex-wrap:nowrap"><button class="btn subtle sm" data-edit="${esc(t.id)}">แก้ไข</button><button class="btn danger sm" data-cancel="${esc(t.id)}">ยกเลิก</button></div></td>` : ''}</tr>`).join('') || '<tr><td colspan="7" class="muted center">ยังไม่มีผู้สมัคร</td></tr>'}
+      </tbody></table></div>
+      ${cancelled.length ? `<details class="no-print" style="margin-top:14px"><summary class="muted">${unit}ที่ยกเลิก (${cancelled.length})</summary>
+        ${cancelled.map(t => `<div class="file-row" style="margin-top:6px"><span style="flex:1 1 200px">${esc(t.id)} · ${esc(teamLabel(t))} <span class="small muted">${t.students.map(p => esc(fullName(p))).join(', ')}</span></span>
+          ${canEdit ? `<button class="btn ghost sm" data-restore="${esc(t.id)}">กู้คืน</button>` : ''}</div>`).join('')}</details>` : ''}</div>`;
+    const setStatus = async (btn, id, status, ok) => {
+      busy(btn, true);
+      try { await api('setTeamStatus', { id, status }); toast(ok); await reload(); }
+      catch (err) { toast(err.message, 'err'); busy(btn, false); }
+    };
+    body.querySelector('#addTeam')?.addEventListener('click', () => openTeam(comp, null));
+    body.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openTeam(comp, teams.find(t => t.id === b.dataset.edit)));
+    body.querySelectorAll('[data-cancel]').forEach(b => b.onclick = async () => {
+      const t = teams.find(x => x.id === b.dataset.cancel);
+      if (await confirmBox(`ยกเลิก${unit}`, `ยกเลิก ${t.id} โรงเรียน${teamLabel(t)}? ข้อมูลไม่ถูกลบ กู้คืนได้จากด้านล่างของหน้านี้`, `ยกเลิก${unit}`, true)) setStatus(b, t.id, 'cancelled', 'ยกเลิกแล้ว');
+    });
+    body.querySelectorAll('[data-restore]').forEach(b => b.onclick = () => setStatus(b, b.dataset.restore, 'active', 'กู้คืนแล้ว'));
     body.querySelector('#csv').onclick = () => downloadCsv(`รายชื่อ_${comp.name}.csv`, teamsCsvRows(teams, d.competitions));
     body.querySelector('#certs')?.addEventListener('click', e => openCertsDialog(comp, e.currentTarget));
   }

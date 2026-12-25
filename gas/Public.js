@@ -152,15 +152,20 @@ function teamPayload_(d, comp, excludeTeamId) {
     if (seen[k]) throw userErr_(`ชื่อนักเรียน "${s.first_name} ${s.last_name}" ซ้ำกันในฟอร์ม`);
     seen[k] = 1;
   });
+  checkDupStudents_(comp, seen, excludeTeamId);
+  return { coord_name, coord_phone, students, teachers };
+}
+
+/** ห้ามนักเรียนคนเดียวกันอยู่สองทีมในรายการเดียวกัน — names = { ชื่อที่ normalize แล้ว: 1 } */
+function checkDupStudents_(comp, names, excludeTeamId) {
   const activeTeams = {};
   readAll_('Teams').forEach(t => { if (t.comp_id === comp.id && t.status !== 'cancelled' && t.id !== excludeTeamId) activeTeams[t.id] = t; });
   readAll_('Members').forEach(m => {
     if (m.role !== 'student' || !activeTeams[m.team_id]) return;
-    if (seen[normPerson_(m.first_name, m.last_name)]) {
+    if (names[normPerson_(m.first_name, m.last_name)]) {
       throw userErr_(`"${m.first_name} ${m.last_name}" สมัครรายการนี้ไว้แล้ว (ทีม ${m.team_id})`);
     }
   });
-  return { coord_name, coord_phone, students, teachers };
 }
 
 function checkQuota_(comp, schoolId, excludeTeamId) {
@@ -191,25 +196,33 @@ function register_(d) {
     invalidate_('Teams'); invalidate_('Members');
     const comp = readAll_('Competitions').find(c => c.id === d.comp_id && bool_(c.active));
     if (!comp) throw userErr_('ไม่พบรายการแข่งขันนี้');
-    const p = teamPayload_(d, comp, null);
-    const school = findOrCreateSchool_(d.school);
-    checkQuota_(comp, school.id, null);
-
-    const prev = readAll_('Teams').filter(t => t.comp_id === comp.id && t.school_id === school.id);
-    const teamNo = prev.reduce((mx, t) => Math.max(mx, num_(t.team_no, 0)), 0) + 1;
-    const id = 'JF' + String(nextSeq_('TEAM_SEQ')).padStart(4, '0');
-    const editCode = randCode_(6);
-    const now = nowIso_();
-    append_('Teams', {
-      id, comp_id: comp.id, school_id: school.id, school_name: school.name, team_no: teamNo,
-      coord_name: p.coord_name, coord_phone: p.coord_phone, edit_hash: sha256_(id + ':' + editCode),
-      status: 'active', created_at: now, updated_at: now, total: '', rank: '', rank_manual: '', medal: '', verified: 'FALSE',
-    });
-    appendMany_('Members', membersRows_(id, comp.id, p));
-    log_('public', 'register', { id, comp: comp.id, school: school.name });
-    clearPublicCache_();
-    return { team_id: id, edit_code: editCode, team_no: teamNo, school: school.name, comp_name: comp.name };
+    return createTeam_(comp, d, 'public', 'register');
   });
+}
+
+function nextTeamNo_(compId, schoolId) {
+  return readAll_('Teams').filter(t => t.comp_id === compId && t.school_id === schoolId)
+    .reduce((mx, t) => Math.max(mx, num_(t.team_no, 0)), 0) + 1;
+}
+
+/** สร้างทีมใหม่ ใช้ทั้งการสมัครหน้าเว็บและครูประจำรายการเพิ่มให้ (เรียกภายใน withLock_ แล้ว) */
+function createTeam_(comp, d, user, action) {
+  const p = teamPayload_(d, comp, null);
+  const school = findOrCreateSchool_(d.school);
+  checkQuota_(comp, school.id, null);
+  const teamNo = nextTeamNo_(comp.id, school.id);
+  const id = 'JF' + String(nextSeq_('TEAM_SEQ')).padStart(4, '0');
+  const editCode = randCode_(6);
+  const now = nowIso_();
+  append_('Teams', {
+    id, comp_id: comp.id, school_id: school.id, school_name: school.name, team_no: teamNo,
+    coord_name: p.coord_name, coord_phone: p.coord_phone, edit_hash: sha256_(id + ':' + editCode),
+    status: 'active', created_at: now, updated_at: now, total: '', rank: '', rank_manual: '', medal: '', verified: 'FALSE',
+  });
+  appendMany_('Members', membersRows_(id, comp.id, p));
+  log_(user, action, { id, comp: comp.id, school: school.name });
+  clearPublicCache_();
+  return { team_id: id, edit_code: editCode, team_no: teamNo, school: school.name, comp_name: comp.name };
 }
 
 function myTeam_(d) {

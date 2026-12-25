@@ -26,6 +26,10 @@ const ROUTES = {
   saveMyCompetition: (d, t) => saveCompetition_(auth_(t, ['admin', 'staff']), d),
   uploadCompFile: (d, t) => uploadCompFile_(auth_(t, ['admin', 'staff']), d),
   deleteCompFile: (d, t) => deleteCompFile_(auth_(t, ['admin', 'staff']), d),
+  // ครูประจำรายการ: จัดการทีมในรายการตัวเอง (ตรวจสิทธิ์รายรายการใน teamComp_)
+  addTeam: (d, t) => addTeam_(auth_(t, ['admin', 'staff']), d),
+  adminSaveTeam: (d, t) => adminSaveTeam_(auth_(t, ['admin', 'staff']), d),
+  setTeamStatus: (d, t) => setTeamStatus_(auth_(t, ['admin', 'staff']), d),
   // ผู้ดูแลระบบ: ประกาศผล
   publishResults: (d, t) => publishResults_(auth_(t, ['admin']), d),
   // ผู้ดูแลระบบ
@@ -37,8 +41,6 @@ const ROUTES = {
   saveUser: (d, t) => saveUser_(auth_(t, ['admin']), d),
   deleteUser: (d, t) => deleteUser_(auth_(t, ['admin']), d),
   saveConfig: (d, t) => saveConfig_(auth_(t, ['admin']), d),
-  adminSaveTeam: (d, t) => adminSaveTeam_(auth_(t, ['admin']), d),
-  setTeamStatus: (d, t) => setTeamStatus_(auth_(t, ['admin']), d),
 };
 
 function doGet(e) {

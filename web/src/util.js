@@ -46,7 +46,7 @@ export function modal(title, bodyHtml, { wide = false } = {}) {
 export function confirmBox(title, text, okLabel = 'ยืนยัน', danger = false) {
   return new Promise(resolve => {
     const d = modal(title, `<p>${esc(text)}</p><div class="btn-row" style="justify-content:flex-end">
-      <button class="btn subtle" data-a="no">ยกเลิก</button><button class="btn ${danger ? 'danger' : ''}" data-a="yes">${esc(okLabel)}</button></div>`);
+      <button class="btn subtle" data-a="no">${okLabel.startsWith('ยกเลิก') ? 'ไม่ยกเลิก' : 'ยกเลิก'}</button><button class="btn ${danger ? 'danger' : ''}" data-a="yes">${esc(okLabel)}</button></div>`);
     let v = false;
     d.querySelector('[data-a=yes]').onclick = () => { v = true; d.close(); };
     d.querySelector('[data-a=no]').onclick = () => d.close();

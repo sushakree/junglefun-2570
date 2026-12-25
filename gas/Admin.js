@@ -49,6 +49,8 @@ function staffData_(me) {
   const cfg = config_();
   return {
     me, competitions: comps, teams: teamsWithMembers_(t => ids.indexOf(t.comp_id) >= 0 && t.status !== 'cancelled'),
+    cancelled: teamsWithMembers_(t => ids.indexOf(t.comp_id) >= 0 && t.status === 'cancelled'),
+    schools: readAll_('Schools').map(s => s.name).sort((a, b) => a.localeCompare(b, 'th')),
     event: { name: cfg.EVENT_NAME, host: cfg.HOST_SCHOOL, date: cfg.EVENT_DATE },
     medal: { gold: num_(cfg.MEDAL_GOLD, 80), silver: num_(cfg.MEDAL_SILVER, 70), bronze: num_(cfg.MEDAL_BRONZE, 60) },
   };
@@ -197,19 +199,44 @@ function saveConfig_(me, d) {
   });
 }
 
-/** admin แก้ข้อมูลทีมได้ตลอด ไม่ติดช่วงเวลารับสมัคร */
+/** รายการของทีม + ตรวจสิทธิ์: ครูจัดการได้เฉพาะรายการของตน และต้องยังไม่ยืนยันผล */
+function teamComp_(me, compId) {
+  const comp = compOrThrow_(me, compId);
+  if (me.role !== 'admin' && compVerified_(comp.id)) throw userErr_('รายการนี้ยืนยันผลแล้ว แก้รายชื่อไม่ได้ — ติดต่อผู้ดูแลระบบเพื่อปลดล็อก');
+  return comp;
+}
+
+function compVerified_(compId) {
+  return readAll_('Teams').some(t => t.comp_id === compId && t.status !== 'cancelled' && bool_(t.verified));
+}
+
+/** ครูประจำรายการ/admin เพิ่มทีมให้โรงเรียน (ไม่ติดช่วงเวลารับสมัคร แต่ยังตรวจโควตาและจำนวนรับ) */
+function addTeam_(me, d) {
+  return withLock_(() => {
+    invalidate_('Teams'); invalidate_('Members');
+    const comp = teamComp_(me, d.comp_id);
+    if (compVerified_(comp.id)) throw userErr_('รายการนี้ยืนยันผลแล้ว ต้องปลดล็อกผลก่อนจึงเพิ่มทีมได้');
+    return createTeam_(comp, d, me.username, 'addTeam');
+  });
+}
+
+/** admin และครูประจำรายการแก้ข้อมูลทีมได้ ไม่ติดช่วงเวลารับสมัคร */
 function adminSaveTeam_(me, d) {
   return withLock_(() => {
     invalidate_('Teams'); invalidate_('Members');
     const t = readAll_('Teams').find(x => x.id === d.id);
     if (!t) throw userErr_('ไม่พบทีม');
-    const comp = readAll_('Competitions').find(c => c.id === t.comp_id);
+    const comp = teamComp_(me, t.comp_id);
     const p = teamPayload_(d, comp, t.id);
     const patch = { coord_name: p.coord_name, coord_phone: p.coord_phone, updated_at: nowIso_() };
     if (d.school && normSchool_(d.school) !== t.school_name) {
       const s = findOrCreateSchool_(d.school);
-      patch.school_id = s.id;
-      patch.school_name = s.name;
+      if (s.id !== t.school_id) {
+        if (me.role !== 'admin' && t.status !== 'cancelled') checkQuota_(comp, s.id, t.id);
+        patch.school_id = s.id;
+        patch.school_name = s.name;
+        patch.team_no = nextTeamNo_(comp.id, s.id);
+      }
     }
     replaceMembers_(t.id, comp.id, p);
     update_('Teams', t._row, patch);
@@ -224,11 +251,15 @@ function setTeamStatus_(me, d) {
   return withLock_(() => {
     const t = readAll_('Teams').find(x => x.id === d.id);
     if (!t) throw userErr_('ไม่พบทีม');
+    const comp = teamComp_(me, t.comp_id);
     if (status === 'active') {
-      const comp = readAll_('Competitions').find(c => c.id === t.comp_id);
       checkQuota_(comp, t.school_id, t.id);
+      const names = {};
+      readAll_('Members').forEach(m => { if (m.team_id === t.id && m.role === 'student') names[normPerson_(m.first_name, m.last_name)] = 1; });
+      checkDupStudents_(comp, names, t.id);
     }
     update_('Teams', t._row, { status, updated_at: nowIso_() });
+    recompute_(comp.id); // จำนวนทีมเปลี่ยน อันดับอาจเลื่อน
     log_(me.username, 'setTeamStatus', t.id + ' → ' + status);
     clearPublicCache_();
     return { ok: true };
