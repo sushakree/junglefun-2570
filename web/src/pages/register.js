@@ -1,5 +1,5 @@
 import { api, getPublic, invalidatePublic } from '../api.js';
-import { esc, thDate, regState, toast, busy, confirmBox, fullName } from '../util.js';
+import { esc, thDate, regState, toast, busy, confirmBox, fullName, modal } from '../util.js';
 import { STUDENT_PREFIX, TEACHER_PREFIX, GRADES } from '../config.js';
 
 const opt = (list, v) => list.map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
@@ -27,12 +27,19 @@ function personRow(role, i, p, comp) {
 
 /**
  * ฟอร์มข้อมูลทีม ใช้ร่วมกันทั้งสมัครใหม่ / แก้ไขเอง / admin แก้ไข
+ * draftKey: เก็บสิ่งที่กรอกไว้ในแท็บนี้ (sessionStorage) กลับมาแล้วกรอกต่อได้ — ล้างด้วย clearDraft เมื่อส่งสำเร็จ
  * คืน function อ่านค่าจากฟอร์ม
  */
-export function teamForm(root, comp, init, schools, { showSchool = true } = {}) {
+const DRAFT = 'jf_draft_';
+export function clearDraft(key) { try { sessionStorage.removeItem(DRAFT + key); } catch { /* ignore */ } }
+function loadDraft(key) { try { return JSON.parse(sessionStorage.getItem(DRAFT + key)); } catch { return null; } }
+
+export function teamForm(root, comp, init, schools, { showSchool = true, draftKey = '' } = {}) {
+  const draft = draftKey ? loadDraft(draftKey) : null;
+  if (draft) init = draft;
   const st = init.students?.length ? init.students : Array.from({ length: comp.min_members }, () => ({}));
   const te = init.teachers?.length ? init.teachers : [{}];
-  root.innerHTML = `
+  root.innerHTML = `${draft ? '<div class="form-msg ok small" id="draftMsg">กู้คืนข้อมูลที่กรอกค้างไว้แล้ว <button type="button" class="btn subtle sm" id="draftClear">ล้างแล้วเริ่มใหม่</button></div>' : ''}
     <datalist id="tprefix">${TEACHER_PREFIX.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
     <datalist id="schoolList">${(schools || []).map(s => `<option value="${esc(s)}">`).join('')}</datalist>
     ${showSchool ? `<div class="field"><label class="req" for="f-school">โรงเรียน</label>
@@ -67,6 +74,38 @@ export function teamForm(root, comp, init, schools, { showSchool = true } = {}) 
   };
   root.addEventListener('click', e => { if (e.target.matches('[data-del]')) { e.target.closest('.person').remove(); renumber(); } });
   renumber();
+
+  const rows = id => [...root.querySelectorAll(`#${id} .person`)].map(el => {
+    const o = {};
+    el.querySelectorAll('[name]').forEach(f => { o[f.name] = f.value; });
+    return o;
+  });
+  const val = n => root.querySelector(`[name=${n}]`)?.value || '';
+  let dirty = false;
+  const changed = () => {
+    dirty = true;
+    if (!draftKey) return;
+    try {
+      sessionStorage.setItem(DRAFT + draftKey, JSON.stringify({
+        school: val('school'), coord_name: val('coord_name'), coord_phone: val('coord_phone'), students: rows('students'), teachers: rows('teachers'),
+      }));
+    } catch { /* storage เต็ม/ปิดอยู่ */ }
+  };
+  root.addEventListener('input', changed);
+  root.addEventListener('change', changed);
+  root.addEventListener('click', e => { if (e.target.matches('[data-del], #addStudent, #addTeacher')) changed(); });
+  root.querySelector('#draftClear')?.addEventListener('click', () => {
+    clearDraft(draftKey);
+    dirty = false;
+    root.querySelectorAll('input, select').forEach(f => { f.value = ''; });
+    root.querySelector('#draftMsg').remove();
+  });
+  // ฟอร์มที่ไม่มีร่าง (แก้ไขทีมเดิม): เตือนก่อนปิด/รีเฟรชหน้า
+  const guard = e => {
+    if (!root.isConnected) { removeEventListener('beforeunload', guard); return; }
+    if (dirty && !draftKey) e.preventDefault();
+  };
+  addEventListener('beforeunload', guard);
 
   return () => {
     const people = id => [...root.querySelectorAll(`#${id} .person`)].map(el => {
@@ -145,7 +184,7 @@ export async function pageRegister(app, compId) {
       </form>
     </div></section>`;
 
-  const read = teamForm(app.querySelector('#tf'), comp, {}, d.schools);
+  const read = teamForm(app.querySelector('#tf'), comp, {}, d.schools, { draftKey: 'reg_' + comp.id });
   const form = app.querySelector('#regForm');
   const msg = app.querySelector('#msg');
   form.onsubmit = async e => {
@@ -159,7 +198,9 @@ export async function pageRegister(app, compId) {
     try {
       const r = await api('register', { ...data, comp_id: comp.id, website: form.website.value });
       invalidatePublic();
-      showSuccess(app, r);
+      clearDraft('reg_' + comp.id);
+      // เปลี่ยนหน้าไประหว่างส่ง: ต้องแสดงรหัสให้เห็น เพราะรหัสแก้ไขแสดงครั้งเดียว
+      showSuccess(app.isConnected ? app : modal('สมัครเรียบร้อยแล้ว', '').querySelector('.dlg-body'), r);
     } catch (err) {
       showErr(msg, err.message);
     } finally { busy(btn, false); }

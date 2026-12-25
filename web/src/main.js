@@ -25,10 +25,14 @@ const routes = [
 ];
 
 let cleanup = null;
+let navId = 0;
 
 async function router() {
   const path = location.hash.replace(/^#\/?/, '').split('?')[0];
-  const app = $('#app');
+  const id = ++navId;
+  // แต่ละหน้าได้กล่องของตัวเอง หน้าเก่าที่ยังโหลด/รีเฟรชค้างอยู่จึงเขียนทับหน้าปัจจุบันไม่ได้
+  const app = document.createElement('div');
+  $('#app').replaceChildren(app);
   const match = routes.map(([re, fn, nav]) => ({ m: path.match(re), fn, nav })).find(r => r.m);
   if (typeof cleanup === 'function') { cleanup(); cleanup = null; }
   $$('#navLinks a').forEach(a => a.classList.toggle('active', !!match && a.dataset.nav === match.nav));
@@ -38,9 +42,12 @@ async function router() {
   app.innerHTML = '<div class="loader">กำลังโหลด…</div>';
   window.scrollTo({ top: 0 });
   try {
-    cleanup = await match.fn(app, ...match.m.slice(1));
+    const done = await match.fn(app, ...match.m.slice(1));
+    if (id !== navId) { if (typeof done === 'function') done(); return; } // ผู้ใช้เปลี่ยนหน้าไปแล้ว ปิดตัวจับเวลาทันที
+    cleanup = done;
     revealPage(app);
   } catch (e) {
+    if (id !== navId) return;
     console.error(e);
     if (e.code === 'AUTH') { location.hash = '#/login'; return; }
     app.innerHTML = `<section class="wrap section center"><div class="card" style="max-width:560px;margin:auto">

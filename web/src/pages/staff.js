@@ -1,7 +1,7 @@
 import { api, session, invalidatePublic } from '../api.js';
 import { certTable } from './certs.js';
 import { openCompEditor, filesPanel } from './compEditor.js';
-import { teamForm } from './register.js';
+import { teamForm, clearDraft } from './register.js';
 import { safeName } from '../cert.js';
 import { esc, toast, busy, fullName, downloadCsv, thDate, modal, confirmBox, MEDALS, ABSENT, rankLabel, computeResults, medalHtml, medalTally, printDoc } from '../util.js';
 
@@ -229,7 +229,7 @@ export async function pageStaff(app) {
     const dl = modal(t ? `แก้ไข${unit} ${t.id}` : `เพิ่ม${unit} · ${comp.name}`, `<form novalidate><div id="tf"></div>
       <p class="small muted">จำนวนนักเรียน/ครูต่อทีม โควตา และจำนวนรับ ปรับได้ที่แท็บ "รายละเอียด/ไฟล์" → แก้ไขรายละเอียด</p>
       <div id="msg"></div><button class="btn block" style="margin-top:12px">${t ? 'บันทึก' : 'เพิ่ม' + unit}</button></form>`, { wide: true });
-    const read = teamForm(dl.querySelector('#tf'), comp, t || {}, d.schools || []);
+    const read = teamForm(dl.querySelector('#tf'), comp, t || {}, d.schools || [], { draftKey: t ? '' : 'add_' + comp.id });
     dl.querySelector('form').onsubmit = async e => {
       e.preventDefault();
       const btn = e.submitter, msg = dl.querySelector('#msg');
@@ -241,6 +241,7 @@ export async function pageStaff(app) {
       let r;
       try { r = await api(t ? 'adminSaveTeam' : 'addTeam', t ? { id: t.id, ...data } : { comp_id: comp.id, ...data }); }
       catch (err) { showErr([err.message]); busy(btn, false); return; }
+      if (!t) clearDraft('add_' + comp.id);
       dl.close();
       toast(t ? 'บันทึกแล้ว' : `เพิ่ม${unit}แล้ว`);
       if (!t) modal(`เพิ่ม${unit}แล้ว`, `<p>โรงเรียน${esc(r.school)}${r.team_no > 1 ? ` · ทีมที่ ${r.team_no}` : ''}</p>
